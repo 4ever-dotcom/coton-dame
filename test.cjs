@@ -31,3 +31,32 @@ for (const style of choices.style) {
   }
 }
 console.log("Recipe tests passed, including", count, "hair/hat/outfit combinations");
+
+// The browser adapter must release each viewer but reuse its snapshot canvas.
+const { readFileSync } = require("node:fs");
+const { runInNewContext } = require("node:vm");
+const assertWindow = {};
+let canvases = 0, disposals = 0, contextLost;
+runInNewContext(readFileSync(require.resolve("./example.js"), "utf8"), {
+  window: assertWindow,
+  document: { createElement() {
+    canvases++;
+    return {
+      addEventListener(event, callback) {
+        assert.equal(event, "webglcontextlost");
+        contextLost = callback;
+      },
+      toDataURL() { return "data:image/png;base64,example"; },
+    };
+  } },
+  Cotton: { validate, view: () => ({ dispose: () => { disposals++; } }) },
+});
+assertWindow.createDollMessage(base);
+assertWindow.createDollMessage(base);
+assert.equal(canvases, 1);
+assert.equal(disposals, 2);
+contextLost();
+assertWindow.createDollMessage(base);
+assert.equal(canvases, 2);
+assert.equal(disposals, 3);
+console.log("Snapshot canvas reuse and recovery passed");

@@ -58,6 +58,23 @@ window.Cotton = (() => {
       ? { ...recipe, hood: "none" }
       : recipe;
   }
+  let clothPattern;
+  function getClothPattern() {
+    if (clothPattern) return clothPattern;
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 256;
+    const pen = canvas.getContext("2d");
+    let seed = 4587;
+    const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    pen.fillStyle = "#fff";
+    pen.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 48000; i++) {
+      pen.fillStyle = "rgba(69,42,26," + rand() * 0.133 + ")";
+      pen.fillRect(rand() * 256, rand() * 256, 1, 1 + rand() * 3);
+    }
+    // Keep the original seed sequence for the doll's fibers on every rebuild.
+    return clothPattern = { canvas, seed };
+  }
   function view(canvas, recipe) {
     recipe = fitRecipe(recipe);
     const T = THREE,
@@ -101,17 +118,9 @@ window.Cotton = (() => {
       bonnet = hasHat && !santa,
       snow = "#fffaf0",
       winter = recipe.palette === "fir" ? "#184b40" : "#9e1735";
-    const cloth = document.createElement("canvas");
-    cloth.width = cloth.height = 256;
-    const ctx = cloth.getContext("2d");
-    let seed = 4587;
+    const { canvas: cloth, seed: startingSeed } = getClothPattern();
+    let seed = startingSeed;
     const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    ctx.fillStyle = "#fff";
-    ctx.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 48000; i++) {
-      ctx.fillStyle = "rgba(69,42,26," + rand() * 0.133 + ")";
-      ctx.fillRect(rand() * 256, rand() * 256, 1, 1 + rand() * 3);
-    }
     const map = new T.CanvasTexture(cloth);
     map.wrapS = map.wrapT = T.RepeatWrapping;
     map.repeat.set(3, 2);
@@ -1239,6 +1248,8 @@ window.Cotton = (() => {
     scene.add(l);
     const draw = () => renderer.render(scene, cam);
     draw();
+    // Three restores its internal state, but doesn't draw an idle viewer.
+    canvas.addEventListener("webglcontextrestored", draw);
     function angle(y) {
       cancelAnimationFrame(frame);
       root.rotation.y = y;
@@ -1447,6 +1458,7 @@ window.Cotton = (() => {
       front,
       resetGesture,
       dispose() {
+        canvas.removeEventListener("webglcontextrestored", draw);
         clearTimeout(hold);
         cancelAnimationFrame(motion);
         canvas.onpointerup=canvas.onpointercancel=null;
