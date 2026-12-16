@@ -36,6 +36,10 @@ node build.cjs
 
 第一条命令检查配方参数，第二条生成可单独分享的 dist/Coton.html。模型、发束和衣服由 [doll.js](doll.js) 在浏览器中生成。聊天应用可以使用 [example.js](example.js) 创建消息，在本地保存搭配和预览图。接入前请阅读[工具调用与隐私说明](INTEGRATION.md)。
 
+## 灵感
+
+棉灵手记的灵感来自开源社区里那些让 AI 在聊天中送出小礼物的作品。看到它们时，我想，如果把聊天里被记住的小事一针一线缝成棉花娃娃，它会是什么模样？
+
 ## 署名与许可
 
 [4ever-dotcom](https://github.com/4ever-dotcom) · [MIT](LICENSE)。使用 [Three.js](https://threejs.org/) 渲染，附带[原始许可](three.LICENSE)。分享或修改代码时请保留版权和许可声明。

@@ -24,4 +24,10 @@ With the doll facing you, pinch the cheeks, lift from the forehead and release, 
 
 Run `node test.cjs` to check the recipe validator and `node build.cjs` to generate dist/Coton.html with Node.js 18+. No package installation is required. [doll.js](doll.js) builds the geometry locally. [example.js](example.js) shows how a chat app can create a message from a recipe.
 
+## Inspiration
+
+Coton d’Âme grew out of seeing open-source projects where AI companions send little gifts in chat. They made me wonder what a cotton doll would look like if each stitch held a tiny detail remembered from a conversation.
+
+## Credits and license
+
 By [4ever-dotcom](https://github.com/4ever-dotcom) under the [MIT license](LICENSE). The bundled Three.js library retains its [own license](three.LICENSE).
