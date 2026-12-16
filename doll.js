@@ -174,6 +174,48 @@ window.Cotton = (() => {
     const hoodFloor = (rear) => -0.56 + 0.29 * T.MathUtils.smoothstep(rear, -0.48, 0.22);
     const hoodScale = { x: 1.27, y: 1.11, centerY: 0.55, centerZ: -0.12 };
     const hoodRadiusAt = (y) => Math.sqrt(Math.max(0, 1 - ((y - hoodScale.centerY) / hoodScale.y) ** 2));
+    const bunOpenings = bonnet && style === "双丸子";
+    const bunSeat = { y: 1.02, z: -0.15, ry: 0.417, rz: 0.451 };
+    const inBunOpening = (y, z) =>
+      ((y - bunSeat.y) / bunSeat.ry) ** 2 + ((z - bunSeat.z) / bunSeat.rz) ** 2 - 1;
+    // Clip the actual fabric triangles at the hair openings rather than hide the overlap.
+    function bonnetWithBunOpenings() {
+      const shell = new T.SphereGeometry(1, 80, 56);
+      const { position, uv } = shell.attributes;
+      const positions = [], normals = [], uvs = [];
+      const getPoint = (i) => ({
+        p: new T.Vector3().fromBufferAttribute(position, i),
+        u: new T.Vector2().fromBufferAttribute(uv, i),
+      });
+      const distance = ({ p }) => inBunOpening(
+        hoodScale.centerY + hoodScale.y * p.y, hoodScale.centerZ + p.z);
+      function edge(a, b, da, db) {
+        const t = da / (da - db);
+        return { p: a.p.clone().lerp(b.p, t).normalize(), u: a.u.clone().lerp(b.u, t) };
+      }
+      function write({ p, u }) {
+        positions.push(...p.toArray());
+        normals.push(...p.toArray());
+        uvs.push(...u.toArray());
+      }
+      for (let i = 0; i < shell.index.count; i += 3) {
+        const triangle = [0, 1, 2].map((k) => getPoint(shell.index.getX(i + k)));
+        const d = triangle.map(distance), kept = [];
+        for (let k = 0; k < 3; k++) {
+          const next = (k + 1) % 3;
+          if (d[k] >= 0) kept.push(triangle[k]);
+          if ((d[k] >= 0) !== (d[next] >= 0)) kept.push(edge(triangle[k], triangle[next], d[k], d[next]));
+        }
+        for (let k = 1; k < kept.length - 1; k++) {
+          write(kept[0]); write(kept[k]); write(kept[k + 1]);
+        }
+      }
+      const fitted = new T.BufferGeometry();
+      fitted.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
+      fitted.setAttribute("normal", new T.Float32BufferAttribute(normals, 3));
+      fitted.setAttribute("uv", new T.Float32BufferAttribute(uvs, 2));
+      return fitted;
+    }
     const shellStart=root.children.length;
     if (openHood) {
       const hood = new T.SphereGeometry(1, 64, 38);
@@ -206,6 +248,19 @@ window.Cotton = (() => {
         binding.push([hoodScale.x * x, hoodScale.centerY + hoodScale.y * y, hoodScale.centerZ + z]);
       }
       line(cream, 0.022, ...binding);
+    } else if (bunOpenings) {
+      const shell = add(bonnetWithBunOpenings(), cream, 0, hoodScale.centerY, hoodScale.centerZ);
+      shell.scale.set(hoodScale.x, hoodScale.y, 1);
+      for (const side of [-1, 1]) {
+        const points = Array.from({ length: 64 }, (_, i) => {
+          const a = i * Math.PI / 32, y = bunSeat.y + bunSeat.ry * Math.sin(a);
+          const z = bunSeat.z + bunSeat.rz * Math.cos(a);
+          const r = hoodRadiusAt(y);
+          return new T.Vector3(side * hoodScale.x * Math.sqrt(Math.max(0, r * r - (z - hoodScale.centerZ) ** 2)), y, z);
+        });
+        const rim = new T.CatmullRomCurve3(points, true);
+        add(new T.TubeGeometry(rim, 96, 0.019, 8, true), cream, 0, 0, 0);
+      }
     } else {
       ball(bonnet ? cream : hair, 0, 0.55, -0.12, 1.27, 1.11, 1);
     }
@@ -234,6 +289,7 @@ window.Cotton = (() => {
       for (let i = 0; i < n; i++) {
         const phi=rand()*Math.PI*2,vy=2*rand()-1,r=Math.sqrt(1-vy*vy);
         const v=new T.Vector3(r*Math.cos(phi),vy,r*Math.sin(phi)), k=1+rand()*.027;
+        if (bunOpenings && positions === hatFibers.positions && inBunOpening(y + b * v.y, z + d * v.z) < 0) continue;
         if (opening && y + b * v.y < hoodFloor(-v.z / (Math.hypot(v.x, v.z) || 1))) continue;
         positions.push(
           x + a * v.x,
@@ -598,8 +654,8 @@ window.Cotton = (() => {
           for (let i = 0; i < 3; i++)
             lock(
               [
-                [s * (0.86 + i * 0.13), 0.77, 0.12],
-                [s * (0.98 + i * 0.14), 0.04, 0.37],
+                [s * (0.86 + i * 0.13), 0.77, openHood ? 0.51 : 0.12],
+                [s * (0.98 + i * 0.14), 0.04, openHood ? 0.50 : 0.37],
                 [s * (0.91 + i * 0.15), -0.36, 0.43],
                 [s * (1.07 + i * 0.14), -0.73, 0.34],
                 [s * (0.87 + i * 0.16), -1.06, 0.35],
@@ -840,7 +896,8 @@ window.Cotton = (() => {
       }
       const footStart=root.children.length;
       ball(cream, s * 0.284, -1.316, 0.142, 0.228, 0.387, 0.252);
-      ball(dress, s * 0.29, -1.55, 0.202, 0.268, 0.222, 0.345);
+      const shoe = { x: s * 0.29, y: -1.55, z: 0.202, rx: 0.268, ry: 0.222, rz: 0.345 };
+      ball(dress, shoe.x, shoe.y, shoe.z, shoe.rx, shoe.ry, shoe.rz);
       ball(cream, s * 0.29, -1.506, 0.512, 0.17, 0.054, 0.043);
       for (const t of [-1, 1])
         ball(
@@ -854,16 +911,11 @@ window.Cotton = (() => {
           t * 0.36,
         );
       ball("#f4d7a4", s * 0.29, -1.538, 0.603, 0.034, 0.034, 0.022);
-      for (let i = -3; i <= 3; i++)
-        ball(
-          cream,
-          s * 0.29 + i * 0.049,
-          -1.655,
-          0.217 + 0.346 * (0.88 - (i * 0.18) ** 2 * 0.6),
-          0.012,
-          0.007,
-          0.01,
-        );
+      for (let i = -3; i <= 3; i++) {
+        const x = shoe.x + i * 0.049, y = -1.655;
+        const front = Math.sqrt(1 - ((x - shoe.x) / shoe.rx) ** 2 - ((y - shoe.y) / shoe.ry) ** 2);
+        ball(cream, x, y, shoe.z + shoe.rz * front + 0.004, 0.012, 0.007, 0.01);
+      }
       hinge(footStart,s*.284,-1.16,s,.72);
       ball(skin, s * 0.71, -0.84, 0.22, 0.186, 0.224, 0.2, s * 0.52);
       ball(dress, s * 0.596, -0.61, 0.07, 0.234, 0.331, 0.244, s * 0.53);
