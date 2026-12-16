@@ -940,10 +940,17 @@ window.Cotton = (() => {
       root.rotation.y = y;
       draw();
     }
-    function detail(mode) {
+    function detail(mode, { immediate = false } = {}) {
       cancelAnimationFrame(frame);
       const target = [1, 1.655, 2.06][mode],
         offset = [0, -0.56, 0.91][mode];
+      if (immediate) {
+        cam.zoom = target;
+        cam.updateProjectionMatrix();
+        root.position.y = offset;
+        draw();
+        return;
+      }
       const from = cam.zoom,
         base = root.position.y,
         start = performance.now();
@@ -986,6 +993,7 @@ window.Cotton = (() => {
     }
     return {
       angle,
+      rotation: () => root.rotation.y,
       detail,
       front,
       dispose() {
