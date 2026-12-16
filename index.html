@@ -53,17 +53,6 @@
       display: block;
       width: 164px;
     }
-    dialog {
-      background: #faf7f1;
-      border: 0;
-      padding: 16px;
-      color: inherit;
-      width: min(87vw, 420px);
-    }
-    dialog::backdrop {
-      background: #211f2099;
-      backdrop-filter: blur(9px);
-    }
     p {
       max-width: 19em;
       margin: 20px auto;
@@ -75,56 +64,56 @@
     #picks button {
       font: italic 18px Georgia;
     }
-    #close:focus:not(:focus-visible) {
-      outline: none;
+    /* A fabric sample book, with the portrait on a stitched oval. */
+    dialog{
+      --ink:#422e29;--thread:#ac8a66;
+      box-sizing:border-box;width:min(95vw,430px);max-width:none;max-height:96dvh;
+      overflow:auto;padding:19px 21px 18px;border:1px solid #fffaf2;border-radius:18px;
+      color:var(--ink);background-color:#faf6ee;
+      background-image:repeating-linear-gradient(0deg,#91643d05 0 1px,transparent 1px 3px),
+        repeating-linear-gradient(90deg,#91643d05 0 1px,transparent 1px 3px),linear-gradient(135deg,#fffdf8,transparent 49%,#b7907412);
+      box-shadow:0 24px 65px #27181252,inset 0 0 0 5px #faf6ee,inset 0 0 0 6px #cbb899,inset 0 0 0 8px #faf6ee,inset 0 0 0 9px #cbb89966;
     }
-    #close {
-      position: absolute;
-      right: 6px;
-      top: 0;
-      font-size: 22px;
-      z-index: 1;
-    }
-    dialog {
-      max-height: 94dvh;
-      overflow: auto;
-      padding: 12px;
-    }
-    dialog canvas {
-      width: min(94%, 42dvh);
-    }
-    dialog p {
-      font-size: 14px;
-      margin: 6px auto;
-    }
-    #atelier {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 6px;
-    }
-    #atelier label {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 12px;
-      padding: 0 6px;
-      background: #eee9e2;
-      border-radius: 9px;
-    }
-    select {
-      min-width: 0;
-      border: 0;
-      background: transparent;
-      color: #39302d;
-      font-size: 14px;
-      padding: 9px 0;
-    }
-    #close:focus:not(:focus-visible) {
-      outline: none;
-    }
-    #atelier select:focus-visible {
-      outline: 1px solid #9a8573;
-    }
+    dialog::backdrop{background:#302929ab;backdrop-filter:blur(16px)}
+    .maker{outline:none;font:italic 30px/1.15 Georgia,"Times New Roman",serif;letter-spacing:-.035em}
+    .maker:after{display:block;content:"ATELIER  DE  POUPÉES";font:9px/1.8 Georgia,serif;letter-spacing:.29em;color:#81634c}
+    #close{position:absolute;top:8px;right:8px;width:44px;height:44px;padding:0;font:24px/1 Georgia;color:#765e50;z-index:2}
+    #close:focus-visible{outline:1px dotted #907a62;outline-offset:-7px;border-radius:50%}
+    #stage{position:relative;isolation:isolate;margin:6px 0 2px}
+    .mount{position:absolute;height:100%;width:100%;left:0;top:0;pointer-events:none;z-index:-1;color:#b39574}
+    dialog canvas{width:min(100%,41dvh);filter:drop-shadow(0 9px 5px #45261925)}
+    #atelier{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:21px;
+      background:linear-gradient(#bdab9459,#bdab9459) center top / 1px 75% no-repeat}
+    #atelier label{position:relative;display:flex;align-items:center;color:#786554;font:12px serif;letter-spacing:.07em;min-width:0}
+    #atelier label:after{content:"";position:absolute;right:2px;width:5px;height:5px;border:solid #917254;border-width:0 1px 1px 0;transform:translateY(-2px) rotate(45deg);pointer-events:none}
+    #atelier label:last-child{grid-column:1/-1;border-block:1px dotted #baac9880}
+    #atelier select{appearance:none;border:0;min-width:0;flex:1;background:none;cursor:pointer;color:var(--ink);font:15px/1.25 serif;
+      padding:10px 16px 10px 0;text-align:right;text-align-last:right}
+    #atelier label:focus-within{color:#823c36;background:#d4bd9622}
+    #atelier select:focus-visible{outline:1px dotted #9a8573}
+    .ribbon{display:block;width:100%;height:30px;margin:-5px 0 4px;position:relative;pointer-events:none}
+    #fit-hint:empty{display:none}
+    #note{font:12px/1.5 serif;color:#735748;padding:13px 0;letter-spacing:.035em}
+    .actions{display:flex;align-items:center;justify-content:space-between;gap:4px}
+    .actions button{font:14px serif;padding:0 4px;height:42px;display:flex;align-items:center;justify-content:center;gap:5px;transition:transform .17s}
+    .actions svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+    .actions button:active{transform:scale(.96)}
+    #save{background:linear-gradient(#65423b,#472c28);color:#fffbf3;border-radius:8px;padding-inline:14px;outline:1px dashed #dcc4a787;outline-offset:-4px;box-shadow:0 3px 6px #53291b29}
+    #open{display:block;margin:auto}
+    #open[hidden]{display:none}
+    #chat{text-align:center}
+    @media(max-width:355px){dialog{padding-inline:16px}#atelier{column-gap:12px}#atelier select{font-size:13px}#save{padding-inline:10px}.actions button{font-size:13px;gap:3px}}
+    @media(max-height:730px){dialog canvas{width:min(100%,36dvh)}#atelier select{padding-block:7px}.maker{font-size:24px}.ribbon{height:23px}#note{padding-block:6px}}
+    #letter{position:absolute;inset:0;display:grid;place-items:center;background:#fffaf137;touch-action:none;perspective:800px}
+    #letter[hidden]{display:none}
+    #paper{position:relative;width:min(89%,290px);padding:19px 21px;color:#513630;background:linear-gradient(170deg,#fffcf5,#f7eddc);box-shadow:0 12px 26px #4a302331,inset 0 0 0 5px #fffbf2,inset 0 0 0 6px #b18c5e60;transform-origin:50% 75%;transition:transform .42s,opacity .3s;overflow-wrap:anywhere;white-space:pre-wrap;font:15px/1.75 serif;touch-action:none}
+    #paper:before{content:"À toi";display:block;font:italic 21px Georgia,serif;color:#873e36;margin-bottom:9px}
+    #letter.fold #paper{transform:translateY(calc(22% + var(--pull,0px))) rotateX(16deg) scale(.38);padding:40px 0;font-size:0;background:linear-gradient(152deg,transparent 49%,#dbcaaf 50%,transparent 51%) left/50% 100% no-repeat,linear-gradient(-152deg,transparent 49%,#dbcaaf 50%,transparent 51%) right/50% 100% no-repeat,#fff6e6}
+    #letter.fold #paper:before{content:"C";margin:0 auto;background:#8f3031;color:#f7d4ab;border-radius:50%;width:52px;line-height:52px;box-shadow:0 4px 8px #41211255,inset 0 0 0 4px #a54b42}
+    #letter.arrive #paper{animation:unseal .4s ease-out}
+    #letter.away #paper{transform:translateY(35%) scale(.06);opacity:0}
+    @keyframes unseal{from{transform:translateY(36%) scale(.03)}}
+    @media(prefers-reduced-motion:reduce){#letter #paper{transition:none;animation:none}}
   </style>
   <main>
     <small>ATELIER DE</small>
@@ -137,13 +126,41 @@
     </div>
     <div id="picks"></div>
   </main>
-  <dialog>
-    <button id="close" aria-label="关闭">×</button><canvas></canvas>
+  <dialog aria-labelledby="maker"><div id="maker" tabindex="-1" autofocus class="maker">Coton d’Âme</div>
+    <button id="close" aria-label="关闭">×</button><div id="stage"><svg class="mount" aria-hidden="true" viewBox="0 0 320 320">
+        <defs>
+          <radialGradient id="silk"><stop stop-color="#fffdf8"/><stop offset="1" stop-color="#eae0d1"/></radialGradient>
+          <path id="sprig" d="M0 0Q-12 -15 1 -40Q8 -49 6 -59M-4 -16Q-15 -21 -12 -31Q-3 -26 -4 -16M-2 -26Q9 -28 9 -37Q0 -36 -2 -26M2 -42Q-6 -47 -4 -56Q3 -53 2 -42M5 -49Q14 -50 14 -58Q8 -58 5 -49M6 -58Q0 -63 8 -70Q13 -63 6 -58"/>
+        </defs>
+        <g stroke="currentColor" stroke-width=".8" fill="none">
+          <ellipse cx="160" cy="160" rx="123" ry="148" fill="url(#silk)" opacity=".72"/>
+          <ellipse cx="160" cy="160" rx="118" ry="143" stroke-dasharray="2 3"/>
+          <ellipse cx="160" cy="160" rx="128" ry="153" stroke-width="3" stroke-linecap="round" stroke-dasharray=".1 6" opacity=".52"/>
+          <use href="#sprig" transform="translate(35 206) rotate(-10)"/>
+          <use href="#sprig" transform="translate(285 206) scale(-1 1) rotate(-10)"/>
+        </g>
+      </svg><canvas aria-label="横拖转身，竖拖拎起，捏脸，向上摘帽，长按心口取信"></canvas>
+      <div id="letter" hidden><button id="paper"></button></div></div>
+    <svg class="ribbon" aria-hidden="true" viewBox="0 0 300 32">
+      <defs>
+        <linearGradient id="satin" x2=".2" y2="1"><stop stop-color="#4a161a"/><stop offset=".35" stop-color="#a34b47"/><stop offset=".65" stop-color="#6e2527"/><stop offset="1" stop-color="#371519"/></linearGradient>
+        <g id="loop">
+          <path fill="url(#satin)" d="M150 12C137 17 133 28 114 25L121 22L115 19Q131 23 150 10M150 12C133 -1 124 0 126 12S141 13 150 12"/>
+          <path fill="#43191d" d="M128 14Q130 7 148 12Q130 20 128 14"/>
+          <path fill="none" stroke="#bb9a74" stroke-width=".65" d="M0 16H108M110 16l3 -1.6 3 1.6 -3 1.6Z"/>
+        </g>
+      </defs>
+      <use href="#loop"/><use href="#loop" transform="translate(300 0) scale(-1 1)"/>
+      <rect x="146" y="8" width="8" height="9" rx="3" fill="url(#satin)"/>
+    </svg>
     <div id="atelier"></div>
     <p id="fit-hint" role="status" aria-live="polite"></p>
-    <p id="note"></p>
-    <button id="detail">看五官</button> · <button id="front">回正</button> ·
-    <button id="save">保存娃娃</button>
+    <button id="note"></button>
+    <div class="actions">
+      <button id="detail"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6M7 10h6M10 7v6"/></svg><span>看五官</span></button>
+      <button id="front"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg>回正</button>
+      <button id="save"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5 -5 5 5 5 -5M4 15v5h16v-5"/></svg>保存娃娃</button>
+    </div>
   </dialog>
   <script src="three.min.js"></script>
   <script src="doll.js"></script>
@@ -159,7 +176,7 @@
       if (!viewer) return;
       mode = (mode + 1) % 3;
       viewer.detail(mode);
-      document.querySelector("#detail").textContent = [
+      document.querySelector("#detail span").textContent = [
         "看五官",
         "看衣服",
         "看全身",
@@ -175,6 +192,7 @@
       charm: "刺绣",
     };
     const dict = {
+      santa: "圣诞帽", noel:"莓果红", fir:"冷杉绿",
       ink: "墨黑",
       snow: "雾蓝",
       tea: "酒红",
@@ -198,6 +216,53 @@
         : "娃娃暂时无法显示。请刷新页面，或换用支持 WebGL 的浏览器打开。";
     }
     function setup() {
+      const letter=$("#letter"),paper=$("#paper"),hint=$("#note");
+      let lastHat="santa",timer,pull;
+      function instructions(){
+        hint.textContent="捏脸 · 拎起 · "+(current.hood==="none"?"下拉戴帽":"上拉摘帽")+" · 长按心口读信";
+      }
+      function hideLetter(){
+        clearTimeout(timer);
+        letter.hidden=true;pull=null;
+        paper.style.removeProperty("--pull");
+        if(current)instructions();
+      }
+      function showLetter(){
+        if(!letter.hidden)return;
+        paper.textContent=current.note;
+        paper.setAttribute("aria-label","抽出信纸");
+        letter.className="fold arrive";letter.hidden=false;
+        hint.textContent="向上抽出信纸，或轻点火漆";
+        paper.focus({preventScroll:true});
+      }
+      function unfold(){
+        letter.className="";
+        paper.style.removeProperty("--pull");
+        paper.setAttribute("aria-label",current.note+"，轻点收好");
+        hint.textContent="轻点信纸，折好放回心口";
+      }
+      function read(){
+        if(letter.hidden)return showLetter();
+        if(letter.classList.contains("away"))return;
+        if(letter.classList.contains("fold"))return unfold();
+        letter.className="fold away";
+        timer=setTimeout(hideLetter,420);
+      }
+      paper.onpointerdown=e=>{
+        if(!letter.classList.contains("fold"))return;
+        pull=e.clientY;paper.setPointerCapture(e.pointerId);
+      };
+      paper.onpointermove=e=>{
+        if(pull!=null)paper.style.setProperty("--pull",Math.min(0,Math.max(-75,e.clientY-pull))+"px");
+      };
+      paper.onpointerup=paper.onpointercancel=()=>{pull=null;paper.style.removeProperty("--pull")};
+      paper.onclick=hint.onclick=read;
+      letter.onclick=e=>{if(e.target===letter)hideLetter()};
+      c.addEventListener("cotton-letter",showLetter);
+      c.addEventListener("cotton-hat",()=>{
+        receive({...current,hood:current.hood==="none"?lastHat:"none"},{keepView:true});
+      });
+      d.onclose=()=>{hideLetter();viewer?.resetGesture()};
       for (const [key, label] of Object.entries(names)) {
         const field = document.createElement("label"),
           sel = document.createElement("select");
@@ -207,9 +272,10 @@
           sel.add(new Option(dict[v] || v, v));
         field.append(sel);
         $("#atelier").append(field);
-        sel.onchange = () => receive({ ...current, [key]: sel.value, note: "" }, { keepView: true });
+        sel.onchange = () => receive({ ...current, [key]: sel.value }, { keepView: true });
       }
       function receive(recipe, { keepView = false } = {}) {
+        hideLetter();
         const fitted = Cotton.fitRecipe(recipe);
         const didRemoveHood = fitted !== recipe;
         recipe = fitted;
@@ -228,16 +294,19 @@
           return false;
         }
         current = recipe;
-        $("#detail").textContent = ["看五官", "看衣服", "看全身"][mode];
+        $("#detail span").textContent = ["看五官", "看衣服", "看全身"][mode];
         for (const k in names) $("#" + k).value = recipe[k];
         $("img").src = photo;
         $("#open").hidden = false;
         $("#viewer-status").textContent = "";
-        $("#note").textContent = recipe.note;
+        if(recipe.hood!=="none")lastHat=recipe.hood;
+        instructions();
         $("#fit-hint").textContent = didRemoveHood ? "高丸子会顶到包头帽，已换成不戴。" : "";
         return true;
       }
       const examples = [
+        ["Noël","noel","santa","star","第一场雪落在帽檐上，我把最亮的那颗星缝在了你的裙摆。"],
+        ["Sapin","fir","santa","heart","给你一条冷杉绿的小裙子，口袋里偷偷藏了颗莓果糖。"],
         [
           "Minuit",
           "ink",
@@ -264,6 +333,8 @@
             charm,
             note,
             ...{
+              noel: {color:"栗棕",style:"麻花辫",mood:"撒娇",outfit:"圣诞裙"},
+              fir: {color:"银白",style:"双马尾",mood:"眨眼",outfit:"圣诞裙"},
               ink: {
                 color: "墨黑",
                 style: "双马尾",

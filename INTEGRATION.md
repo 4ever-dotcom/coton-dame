@@ -20,8 +20,8 @@ For Chat Completions style tools, pass `[{type: "function", function: Cotton.too
 
 | 参数 / Key | 值 / Values |
 |---|---|
-| palette | ink 墨黑 · snow 雾蓝 · tea 酒红 |
-| hood | cat · bunny · bear · none |
+| palette | ink 墨黑 · snow 雾蓝 · tea 酒红 · noel 莓果红 · fir 冷杉绿 |
+| hood | cat · bunny · bear · santa · none |
 | charm | moon · star · heart |
 | note | 必填赠言，1–100 字 / required personal note |
 | color · style · mood · outfit | 可选，见 Cotton.choices / optional hair color, hairstyle, expression and outfit |
@@ -55,3 +55,7 @@ button.onclick = () => {
 把 message 交给宿主的消息接口。只在确认发送成功后向模型返回成功结果。校验或渲染失败时提示用户重试。关闭查看器时调用 `viewer?.dispose()`。可用 `viewer.front()` 回正，`viewer.detail(n)（n 取 0、1、2）` 分别显示全身、脸和衣服。
 
 Pass the message to your host’s delivery API. Report success only after delivery. Handle validation and rendering errors before posting. Dispose the viewer on close. Use `viewer.detail(0)`, `viewer.detail(1)` or `viewer.detail(2)` for full body, face or clothing.
+
+### 手势事件
+
+在传给 `Cotton.view` 的 canvas 上监听 `cotton-letter`（长按心口）和 `cotton-hat`（上拉摘帽、下拉戴帽）。这两个事件只通知宿主，信纸展示与帽子切换由宿主处理，参考 index.html。切换配方前保留视角、缩放模式、原赠言和最后一顶帽子，再释放旧 viewer。隐藏时可调用 `viewer.resetGesture()` 取消长按。为画布设置 `touch-action: none`，避免浏览器把拖动当成滚动。

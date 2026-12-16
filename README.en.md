@@ -6,7 +6,7 @@
 
 [Play online](https://4ever-dotcom.github.io/coton-dame/) · [Offline HTML](https://github.com/4ever-dotcom/coton-dame/releases/latest/download/Coton.html) · [Integration guide](INTEGRATION.md) · [中文](README.md)
 
-A browser-based 3D cotton doll atelier. Dress a doll yourself or let a chat assistant choose an outfit and write a personal note. The Chinese-language demo uses three sample gifts and runs locally without an account or API key.
+A browser-based 3D cotton doll atelier. Dress a doll yourself or let a chat assistant choose an outfit and write a personal note. The Chinese-language demo uses five sample gifts and runs locally without an account or API key.
 
 ![Eight outfits](assets/wardrobe.jpg)
 
@@ -14,7 +14,9 @@ A browser-based 3D cotton doll atelier. Dress a doll yourself or let a chat assi
 
 Open index.html or the standalone release in a WebGL browser. Drag to rotate. The first button cycles between face, outfit and full body. The middle button returns to the front. The last saves a transparent front-facing PNG.
 
-Choose from ten hair colors, eight hairstyles, eight expressions and six outfits. Customize the hood, palette and embroidery. Changing a selection clears the sample note. Close the viewer and tap the image to reopen it, or choose Minuit, Neige or Miel to start over.
+Choose from ten hair colors, eight hairstyles, eight expressions and seven outfits. Customize the hood, palette and embroidery. Changing clothes preserves the original note. Close the viewer and tap the image to reopen it, or choose Noël, Sapin, Minuit, Neige or Miel to start over.
+
+With the doll facing you, pinch the cheeks, lift from the forehead and release, or pull the hat up to remove it. Drag down from the crown to put it back. Hold the chest to reveal a letter, pull it up to read, then tap to tuck it away. The gesture hint doubles as a button. The PNG does not include the note.
 
 ![Details](assets/details.jpg)
 

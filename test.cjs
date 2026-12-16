@@ -15,4 +15,19 @@ for (const [key, options] of Object.entries(choices)) {
 for (const bad of [null, {}, {...base, extra:1}, {...base, hood:"bad"}, {...base, note:" "}, {...base, note:"兔".repeat(101)}]) {
   assert.throws(() => validate(bad));
 }
-console.log("Recipe tests passed");
+for (const palette of ["noel", "fir"]) {
+  const doll = { ...base, palette, hood:"santa", outfit:"圣诞裙", style:"麻花辫" };
+  assert.deepEqual(validate(doll), doll);
+  assert.equal(validate({...doll,style:"高丸子"}).hood,"none");
+}
+let count = 0;
+for (const style of choices.style) {
+  for (const hood of tool.parameters.properties.hood.enum) {
+    for (const outfit of choices.outfit) {
+      const recipe = { ...base, style, hood, outfit };
+      assert.deepEqual(validate(recipe), { ...recipe, hood: style === "高丸子" ? "none" : hood });
+      count++;
+    }
+  }
+}
+console.log("Recipe tests passed, including", count, "hair/hat/outfit combinations");

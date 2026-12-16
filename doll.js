@@ -1,6 +1,8 @@
 // Parametric cotton doll. Requires THREE as a browser global.
 window.Cotton = (() => {
   const palettes = {
+    noel: ["#4a3027","#fff6e6","#9e1735","#204c3f"],
+    fir: ["#382727","#fff6e6","#184b40","#a41c35"],
     ink: ["#312932", "#fff3dc", "#282534", "#ad3248"],
     snow: ["#65504a", "#fffaf1", "#8faaba", "#dceaf1"],
     tea: ["#653e32", "#edd6b7", "#873743", "#f2d9b3"],
@@ -13,7 +15,7 @@ window.Cotton = (() => {
       type: "object",
       properties: {
         palette: { type: "string", enum: Object.keys(palettes) },
-        hood: { type: "string", enum: ["cat", "bunny", "bear"] },
+        hood: { type: "string", enum: ["cat", "bunny", "bear", "santa"] },
         charm: { type: "string", enum: ["moon", "star", "heart"] },
         note: { type: "string", maxLength: 100 },
       },
@@ -45,7 +47,7 @@ window.Cotton = (() => {
       "低双辫",
     ],
     mood: ["撒娇", "傲娇", "哭哭", "开心", "亲亲", "生气", "眨眼", "困困"],
-    outfit: ["蕾丝裙", "水手服", "背带裤", "围裙洋装", "斗篷", "芭蕾裙"],
+    outfit: ["蕾丝裙", "水手服", "背带裤", "围裙洋装", "斗篷", "芭蕾裙", "圣诞裙"],
   };
   for (const [k, list] of Object.entries(choices))
     tool.parameters.properties[k] = { type: "string", enum: list };
@@ -74,10 +76,32 @@ window.Cotton = (() => {
     const [base, cream, dress, ribbon] =
       palettes[recipe.palette] || palettes.ink;
     const root = new T.Group();
-    scene.add(root);
+    const rig=new T.Group(),tails=[],hatParts=[],patches=[];
+    scene.add(rig);rig.add(root);
+    // Reparent existing meshes around a sewn attachment point, preserving rest pose.
+    function hinge(start,x,y,side,weight,end){
+      const pivot=new T.Group();
+      pivot.position.set(x,y,0);
+      for(const part of root.children.slice(start,end)){
+        part.position.sub(pivot.position);
+        pivot.add(part);
+      }
+      root.add(pivot);
+      tails.push([pivot,side,weight]);
+    }
+    function markHat(start){
+      for(const part of root.children.slice(start)){
+        part.userData.restY=part.position.y;
+        hatParts.push(part);
+      }
+    }
     const { style, mood = "撒娇", outfit = "蕾丝裙" } = recipe,
       hair = shades[recipe.color] || base,
-      bare = recipe.hood === "none";
+      santa = recipe.hood === "santa",
+      festive = outfit === "圣诞裙",
+      bare = recipe.hood === "none" || santa,
+      snow = "#fffaf0",
+      winter = recipe.palette === "fir" ? "#184b40" : "#9e1735";
     const cloth = document.createElement("canvas");
     cloth.width = cloth.height = 256;
     const ctx = cloth.getContext("2d");
@@ -140,6 +164,7 @@ window.Cotton = (() => {
     const openHood = !bare && looseHair;
     // Keep the face opening unchanged; the nape has a real hem for loose hair.
     const hoodFloor = (rear) => -0.56 + 0.29 * T.MathUtils.smoothstep(rear, -0.48, 0.22);
+    const shellStart=root.children.length;
     if (openHood) {
       const hood = new T.SphereGeometry(1, 64, 38);
       const pos = hood.attributes.position;
@@ -174,15 +199,31 @@ window.Cotton = (() => {
     } else {
       ball(bare ? hair : cream, 0, 0.55, -0.12, 1.27, 1.11, 1);
     }
+    if(!bare)markHat(shellStart);
     ball(hair, 0, 0.49, 0.23, 1.13, 0.98, 0.87);
-    ball(skin, 0, 0.36, 0.49, 1.02, 0.83, 0.78);
+    const face=ball(skin, 0, 0.36, 0.49, 1.02, 0.83, 0.78);
+    face.updateMatrix();
+    face.geometry=sphere.clone().applyMatrix4(face.matrix);
+    face.scale.setScalar(1);face.position.set(0,0,0);
+    function cheekPatch(geo){
+      const attr=geo.attributes.position,indices=[];
+      for(let i=0;i<attr.count;i++){
+        const x=attr.getX(i),y=attr.getY(i);
+        if(attr.getZ(i)<.65)continue;
+        const d=((Math.abs(x)-.64)/.37)**2+((y-.14)/.255)**2;
+        if(d<1)indices.push([i*3,(1-d)**2,Math.sign(x)]);
+      }
+      if(indices.length)patches.push({geo,attr,indices,base:attr.array.slice()});
+    }
+    const restNormals=face.geometry.attributes.normal.array.slice();
+    cheekPatch(face.geometry);
     const fuzz = [],
       colors = [];
     function fluff(x, y, z, a, b, d, n, c, opening = false) {
       const col = new T.Color(c);
       for (let i = 0; i < n; i++) {
-        let v = new T.Vector3().randomDirection(),
-          k = 1 + Math.random() * 0.027;
+        const phi=rand()*Math.PI*2,vy=2*rand()-1,r=Math.sqrt(1-vy*vy);
+        const v=new T.Vector3(r*Math.cos(phi),vy,r*Math.sin(phi)), k=1+rand()*.027;
         if (opening && y + b * v.y < hoodFloor(-v.z / (Math.hypot(v.x, v.z) || 1))) continue;
         fuzz.push(
           x + a * v.x,
@@ -358,7 +399,7 @@ window.Cotton = (() => {
     // Running stitch along the two panels of the bonnet.
     const thread = [],
       stitchTone = new T.Color(bare ? hair : cream).multiplyScalar(0.63);
-    for (let j = 0; j < 82; j++) {
+    for (let j = openHood?17:0; j < 82; j++) {
       const a = -1.35 + j * 0.034;
       for (const d of [0, 0.019])
         thread.push(
@@ -367,6 +408,7 @@ window.Cotton = (() => {
           -0.12 - 1.008 * Math.cos(a + d),
         );
     }
+    const seamStart=root.children.length;
     const seamGeo = new T.BufferGeometry();
     seamGeo.setAttribute("position", new T.Float32BufferAttribute(thread, 3));
     root.add(
@@ -375,6 +417,19 @@ window.Cotton = (() => {
         new T.LineBasicMaterial({ color: stitchTone }),
       ),
     );
+    // A tiny ribbon fastens the bonnet seam at the nape.
+    if (!bare) {
+      satin(0,.105,-1.047,.91,-1);
+      for(const side of [-1,1]){
+        const stitch=[];
+        for(let i=0;i<=30;i++){
+          const a=i*.024, y=.11+.18*a*a, x=side*1.08*Math.sin(a);
+          stitch.push([x,y,-.129-Math.sqrt(1-(x/1.27)**2-((y-.55)/1.11)**2)]);
+        }
+        line("#d2b38b",.009,...stitch);
+      }
+    }
+    if(!bare)markHat(seamStart);
     const iris = document.createElement("canvas");
     iris.width = iris.height = 384;
     const pen = iris.getContext("2d");
@@ -448,19 +503,16 @@ window.Cotton = (() => {
       );
     }
     for (const s of [-1, 1]) {
+      const earStart=root.children.length;
       const bunny = recipe.hood === "bunny",
         cat = recipe.hood === "cat";
       if (!bare && cat) {
-        const ear = add(
-          new T.ConeGeometry(0.4, 0.72, 48),
-          cream,
-          0.89,
-          1.37,
-          -0.09,
-        );
-        ear.rotation.z = -s * 0.43;
-        ear.position.x *= s;
-        ball(pink, s * 0.94, 1.45, 0.095, 0.15, 0.25, 0.085, -s * 0.43);
+        // Soft triangular ears with a rolled edge.
+        const ear = ball(cream,s*.922,1.386,-.065,.315,.392,.256,-s*.42);
+        const shell=sphere.clone(),v=shell.attributes.position;
+        for(let i=0;i<v.count;i++)v.setX(i,v.getX(i)*(1-.62*v.getY(i)));
+        shell.computeVertexNormals();ear.geometry=shell;
+        ball(pink,s*.955,1.445,.108,.158,.23,.08,-s*.42).geometry=shell;
       } else if (!bare) {
         ball(
           cream,
@@ -484,13 +536,15 @@ window.Cotton = (() => {
         );
       }
 
+      if(!bare)markHat(earStart);
+      const looseStart=root.children.length;
       if (style === "披肩发" || style === "大波浪" || style === "短波波") {
         const bob = style === "短波波",
           wave = style === "大波浪";
         for (let j = 0; j < 6; j++) {
           const a = (j + 0.2) * 0.28;
-          const strand = ball(hair, s * 1.05 * Math.cos(a), bob ? 0.24 : -0.03,
-            -0.83 * Math.sin(a), 0.28, bob ? 0.72 : 1.02, 0.32, s * 0.04);
+          const strand = ball(hair, s * 1.05 * Math.cos(a), bob ? 0.24 : -.038+.045*Math.cos(a*3),
+            -0.83 * Math.sin(a), 0.28, bob ? .72 : 1.04-.055*Math.cos(4*a), 0.32, s * 0.04);
           if (openHood) {
             strand.updateMatrix();
             const fitted = strand.geometry.clone().applyMatrix4(strand.matrix);
@@ -534,6 +588,8 @@ window.Cotton = (() => {
               0.175,
             );
       }
+      if(looseHair)hinge(looseStart,0,.55,s,.22);
+      const tailStart=root.children.length;
       if (style === "双马尾") {
         for (let i = -1; i < 2; i++)
           lock(
@@ -548,7 +604,8 @@ window.Cotton = (() => {
             1.15,
           );
 
-        satin(s * 1.24, 0.566, 0.349, 0.87);
+        ball(ribbon,s*1.248,.519,.086,.149,.112,.194);
+        satin(s * 1.248, 0.515, 0.274, 0.81);
       }
       if (style === "双丸子" || (style === "高丸子" && s === 1)) {
         const x = style === "高丸子" ? 0 : s * 1.19,
@@ -556,7 +613,9 @@ window.Cotton = (() => {
         ball(hair, x, y, -0.15, 0.437, 0.396, 0.427);
         for (let i = -1; i <= 1; i++)
           ball(hair, x + i * 0.16, y, 0.056, 0.218, 0.34, 0.218, 0.55);
-        satin(x, y - 0.235, 0.368, 0.787);
+        const knotZ=x?.24:.593;
+        ball(ribbon,x,y-.212,knotZ-.062,.111,.088,.091);
+        satin(x, y - 0.212, knotZ, 0.78);
       }
       if (style === "麻花辫" || style === "低双辫") {
         const braid = style === "麻花辫";
@@ -592,9 +651,13 @@ window.Cotton = (() => {
               0,
             );
           }
-        } else ball(hair, s * 1.02, -0.445, 0.14, 0.25, 0.56, 0.25, -s * 0.23);
-        ball(hair, s * 1.06, -1, 0.44, 0.116, 0.186, 0.117, s * 0.28);
-        satin(s * 1.06, -0.855, 0.562, 0.675);
+        } else {
+          lock([[s*.998,.16,.15],[s*1.083,-.306,.217],[s*1.106,-.64,.328],[s*1.061,-.943,.373]],.244,.92);
+        }
+        const knot=braid?.41:.374;
+        ball(hair,s*1.06,-.96,knot,.116,.184,.117,s*.25);
+        ball(ribbon,s*1.06,-.856,knot,.149,.062,.137);
+        satin(s*1.06,-.855,knot+.134,.673);
       }
 
       lock(
@@ -606,6 +669,11 @@ window.Cotton = (() => {
         ],
         0.158,
       );
+      if(["双马尾","麻花辫","低双辫"].includes(style)){
+        hinge(tailStart,s*1.05,style==="双马尾"?.61:.16,s,1,-1);
+      }
+      // Fit individual embroidery stitches against the ellipsoid of the face.
+      const faceStart=root.children.length;
       const blush = ball(
         "#ffac9d",
         s * 0.636,
@@ -728,6 +796,29 @@ window.Cotton = (() => {
           [s * 0.073, 0.13, 1.252],
           [s * 0.14, 0.18, 1.25],
         );
+      for(const part of root.children.slice(faceStart)){
+        if(part.material.map===eyeMap)continue;
+        const colour=part.material.color.getHexString();
+        const lift=colour==="ffac9d"?.002:colour==="ce7674"?.029:
+          colour==="fffdf6"?.053:colour==="efaba7"?.032:
+          colour==="a4d5ef"?.027:colour==="96cceb"?.021:colour==="2b2129"?.023:.009;
+        if(part.geometry===sphere)part.geometry=sphere.clone();
+        part.updateMatrix();
+        const g=part.geometry.applyMatrix4(part.matrix),v=g.attributes.position;
+        // Centre each tubular cross-section on the fabric rather than a flat decal.
+        const count=g.type==="TubeGeometry"?8:g.type==="SphereGeometry"?v.count:33;
+        for(let start=0;start<v.count;start+=count){
+          let average=0;
+          for(let i=start;i<start+count;i++) average+=v.getZ(i)/count;
+          for(let i=start;i<start+count;i++){
+            const x=v.getX(i),y=v.getY(i);
+            const z=.49+.78*Math.sqrt(Math.max(.01,1-(x/1.02)**2-((y-.36)/.83)**2));
+            v.setZ(i,z+lift+(v.getZ(i)-average)*(part===blush?.26:.8));
+          }
+        }
+        part.position.set(0,0,0);part.scale.setScalar(1);part.rotation.set(0,0,0);g.computeVertexNormals();cheekPatch(g);
+      }
+      const footStart=root.children.length;
       ball(cream, s * 0.284, -1.316, 0.142, 0.228, 0.387, 0.252);
       ball(dress, s * 0.29, -1.55, 0.202, 0.268, 0.222, 0.345);
       ball(cream, s * 0.29, -1.506, 0.512, 0.17, 0.054, 0.043);
@@ -753,6 +844,7 @@ window.Cotton = (() => {
           0.007,
           0.01,
         );
+      hinge(footStart,s*.284,-1.16,s,.72);
       ball(skin, s * 0.71, -0.84, 0.22, 0.186, 0.224, 0.2, s * 0.52);
       ball(dress, s * 0.596, -0.61, 0.07, 0.234, 0.331, 0.244, s * 0.53);
       ball(cream, s * 0.677, -0.752, 0.159, 0.222, 0.082, 0.232, s * 0.53);
@@ -809,6 +901,59 @@ window.Cotton = (() => {
           0.021,
         );
     }
+    const capStart=root.children.length, fuzzStart=fuzz.length/3;
+    // Each row describes a cross-section of the soft cap, from cuff to tip.
+    if (santa) {
+      const rows = [
+        [0,1.15,1.13,.96,0],[0,1.35,1.06,.92,.04],
+        [.036,1.61,.924,.805,.095],[.128,1.87,.765,.675,.17],
+        [.305,2.096,.595,.515,.33],[.564,2.243,.425,.378,.68],
+        [.86,2.247,.328,.32,1.24],[1.113,2.089,.244,.242,2.07],
+        [1.253,1.862,.157,.169,2.62],[1.32,1.58,.067,.08,2.98],
+        [1.33,1.46,.001,.001,3.08]
+      ];
+      const curves=rows[0].map((_,k)=>new T.CatmullRomCurve3(rows.map((r,i)=>new T.Vector3(i,r[k],0))));
+      const pts=[],uv=[],faces=[];
+      for(let i=0;i<=72;i++){
+        const t=i/72,[x,y,w,d,bend]=curves.map(q=>q.getPoint(t).y);
+        for(let j=0;j<=96;j++){
+          const a=j*Math.PI/48,pleat=1+.024*Math.sin(11*a+4*t)+.012*Math.cos(6*a-8*t);
+          const dx=w*pleat*Math.sin(a);
+          pts.push(x+dx*Math.cos(bend),y-dx*Math.sin(bend),-.09+d*pleat*Math.cos(a)+.22*t*t);
+          uv.push(j/96,t);
+          const k=i*97+j;
+          if(i*j)faces.push(k-98,k-97,k,k-98,k,k-1);
+        }
+      }
+      const cap=new T.BufferGeometry();
+      cap.setAttribute('position',new T.Float32BufferAttribute(pts,3));
+      cap.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+      cap.setIndex(faces);cap.computeVertexNormals();
+      add(cap,winter,0,0,0);
+      const crown=cap.attributes.position;
+      for(let j=0;j<96;j++){
+        const k=9*97+j;
+        const dot=new T.Vector3().fromBufferAttribute(crown,k);
+        const normal=new T.Vector3().fromBufferAttribute(cap.attributes.normal,k);
+        dot.addScaledVector(normal,.006);
+        ball(j%4===0?"#edcd92":snow,dot.x,dot.y,dot.z,.013,.013,.013);
+      }
+      for(let i=0;i<68;i++){
+        const a=i*Math.PI/34,x=1.056*Math.sin(a),y=1.269+.042*Math.sin(a)-.03*Math.cos(a),z=1.035*Math.cos(a)-.045;
+        ball(snow,x,y,z,.166,.172+.009*Math.cos(7*a),.166);
+        fluff(x,y,z,.169,.178,.169,280,snow);
+      }
+      ball(snow,1.33,1.41,.123,.252,.263,.257);
+      fluff(1.33,1.41,.123,.261,.27,.267,6900,snow);
+      for(const [x,y,r] of [[-.928,1.34,.91],[-.72,1.44,.12],[-.502,1.325,-.93]]){
+        ball('#245645',x,y,1.008,.086,.184,.046,r);
+      }
+      for(const [x,y] of [[-.838,1.236],[-.685,1.26],[-.762,1.138]]){
+        ball('#991831',x,y,1.092,.087,.088,.073);
+        ball('#ffd8ae',x-.024,y+.028,1.159,.016,.015,.012);
+      }
+    }
+    if(santa)markHat(capStart);
     const fabric = new T.BufferGeometry();
     fabric.setAttribute("position", new T.Float32BufferAttribute(fuzz, 3));
     fabric.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
@@ -822,6 +967,15 @@ window.Cotton = (() => {
         }),
       ),
     );
+    if(!bare)markHat(root.children.length-1);
+    if(santa){
+      const fibers=root.children.at(-1);
+      fabric.setDrawRange(0,fuzzStart);
+      const tuft=fibers.clone();
+      tuft.geometry=fabric.clone();
+      tuft.geometry.setDrawRange(fuzzStart,fuzz.length/3-fuzzStart);
+      root.add(tuft);markHat(root.children.length-1);
+    }
     const garmentStart = root.children.length;
     if (outfit === "背带裤") {
       ball(cream, 0, -0.68, 0, 0.56, 0.49, 0.416);
@@ -832,7 +986,7 @@ window.Cotton = (() => {
         ball("#eec580", s * 0.25, -0.713, 0.51, 0.049, 0.049, 0.034);
       }
     } else {
-      const tiered = ["蕾丝裙", "芭蕾裙"].includes(outfit);
+      const tiered = festive || ["蕾丝裙", "芭蕾裙"].includes(outfit);
       const skirt = new T.CylinderGeometry(
           0.404,
           tiered ? 0.61 : 0.79,
@@ -889,17 +1043,9 @@ window.Cotton = (() => {
       if (outfit === "水手服") {
         for (let j = 0; j < 2; j++)
           for (const s of [-1, 1]) {
-            const path = [];
-            for (let i = 0; i <= 20; i++) {
-              let a = (i * Math.PI) / 20 + j * 0,
-                rad = 0.803 - j * 0.041;
-              path.push([
-                s * rad * Math.sin(a),
-                -1.162 + j * 0.088,
-                rad * 0.78 * Math.cos(a),
-              ]);
-            }
-            line(cream, 0.018, ...path);
+            const path = Array.from({length:113},(_,k)=>new T.Vector3(...hem(s*k*Math.PI/112,.054+j*.086)));
+            add(new T.TubeGeometry(new T.CatmullRomCurve3(path),112,.014,6,false),cream,0,0,0);
+            if(j)continue;
             line(
               cream,
               0.072,
@@ -948,6 +1094,22 @@ window.Cotton = (() => {
             0.062,
             0.06,
           );
+            } else if (festive) {
+        gather(cream,-1.037,.274,.61,.862,23);
+        gather(dress,-.703,.49,.542,.88,16);
+        for(let j=0;j<64;j++){
+          const a=j*Math.PI/32,r=.856+.02*Math.sin(16*a);
+          ball(snow,r*Math.sin(a),-1.189+.01*Math.cos(a*16),.78*r*Math.cos(a),.078,.076,.078);
+        }
+        const belt=add(new T.CylinderGeometry(.574,.625,.115,64),ribbon,0,-.755,0);
+        belt.scale.z=.8;
+        for(const s of [-1,1]){
+          ball(snow,s*.285,-1.399,.161,.252,.072,.254);
+          for(let j=0;j<10;j++){
+            const a=j*Math.PI/5;
+            ball(snow,s*.674+.172*Math.cos(a),-.758+s*.092*Math.cos(a),.166+.21*Math.sin(a),.069,.069,.069);
+          }
+        }
       } else if (outfit === "芭蕾裙") {
         gather(cream, -0.92, 0.327, 0.55, 0.8, 22);
         gather(ribbon, -0.841, 0.316, 0.56, 0.852, 19);
@@ -960,6 +1122,16 @@ window.Cotton = (() => {
     for (const s of [-1, 1]) {
       if (outfit !== "水手服" && outfit !== "背带裤")
         ball(cream, s * 0.2, -0.467, 0.459, 0.245, 0.12, 0.08, s * 0.4);
+    }
+    // Fine lace eyelets on the underskirt, following the scalloped hem.
+    if (outfit==="蕾丝裙"||outfit==="芭蕾裙"){
+      const n=outfit==="蕾丝裙"?24:22;
+      for(let i=0;i<n;i++){
+        const a=(i+.5)*2*Math.PI/n, r=outfit==="蕾丝裙"?.813:.803;
+        const loop=add(new T.TorusGeometry(.039,.008,5,18),cream,r*Math.sin(a),outfit==="蕾丝裙"?-1.266:-1.226,r*.78*Math.cos(a));
+        loop.rotation.y=a;
+        ball("#e5c48a",r*Math.sin(a),loop.position.y-.039,r*.78*Math.cos(a),.015,.015,.015);
+      }
     }
     const garment = root.children.slice(garmentStart).filter((o) => o.isMesh);
     root.updateMatrixWorld(true);
@@ -996,8 +1168,16 @@ window.Cotton = (() => {
     }
     if (outfit !== "背带裤")
       satin(0, -0.565, clothZ(0, -0.565) + 0.006, 0.89);
-    if (!["披肩发", "大波浪"].includes(style))
+    if (!looseHair)
       satin(0, -0.752, clothZ(0, -0.752, -1) - 0.007, 1.32, -1);
+    if(outfit==="围裙洋装"||outfit==="背带裤"){
+      const pocket=[];
+      for(let k=0;k<=28;k++){
+        const x=.205*Math.cos(k*Math.PI/28),y=-.918-.178*Math.sin(k*Math.PI/28);
+        pocket.push([x,y,clothZ(x,y)+.01]);
+      }
+      line(outfit==="背带裤"?cream:ribbon,.009,...pocket);
+    }
     const gold = "#f4cd85";
     const charmStart = root.children.length;
     if (recipe.charm === "heart") {
@@ -1039,6 +1219,25 @@ window.Cotton = (() => {
       part.scale.z = Math.min(part.scale.z, 0.020);
       part.position.z = clothZ(part.position.x, part.position.y) + 0.012;
     }
+    if(festive){
+      // Stitch little snowflakes directly onto the pleats.
+      for(const side of [-1,1])for(const x of [.334,.545]){
+        const cx=x*side,cy=x<.4?-.982:-1.026;
+        for(let j=0;j<3;j++){
+          const a=j*Math.PI/3,trail=[];
+          for(let i=-3;i<=3;i++){
+            const u=cx+.017*i*Math.sin(a),v=cy+.017*i*Math.cos(a);
+            trail.push([u,v,clothZ(u,v)+.009]);
+          }
+          line(snow,.008,...trail);
+        }
+      }
+      const z=clothZ(0,-.608)+.098;
+      ball("#d99c49",0,-.622,z,.071,.075,.071);
+      ball("#fff3c5",-.02,-.602,z+.068,.018,.018,.009);
+    }
+    const full=santa ? .824 : 1,center=santa ? -.331 : 0;
+    root.scale.setScalar(full);root.position.y=center;
     scene.add(new T.HemisphereLight(0xfff9f3, 0xf2d7e0, 1.84));
     const l = new T.DirectionalLight(0xfff6ee, 1.72);
     l.position.set(-3, 5, 4);
@@ -1049,13 +1248,14 @@ window.Cotton = (() => {
     const draw = () => renderer.render(scene, cam);
     draw();
     function angle(y) {
+      cancelAnimationFrame(frame);
       root.rotation.y = y;
       draw();
     }
     function detail(mode, { immediate = false } = {}) {
-      cancelAnimationFrame(frame);
-      const target = [1, 1.655, 2.06][mode],
-        offset = [0, -0.56, 0.91][mode];
+      cancelAnimationFrame(zoomFrame);
+      const target = [1, 1.655/full, 2.06/full][mode],
+        offset = [center, -0.56*full, 0.91*full][mode];
       if (immediate) {
         cam.zoom = target;
         cam.updateProjectionMatrix();
@@ -1072,43 +1272,171 @@ window.Cotton = (() => {
         cam.updateProjectionMatrix();
         root.position.y = base + (offset - base) * t;
         draw();
-        if (t < 1) frame = requestAnimationFrame(animate);
+        if (t < 1) zoomFrame = requestAnimationFrame(animate);
       }
-      frame = requestAnimationFrame(animate);
+      zoomFrame = requestAnimationFrame(animate);
     }
-    let last, frame;
-    canvas.onpointerdown = (e) => {
-      cancelAnimationFrame(frame);
-      last = e.clientX;
-      canvas.setPointerCapture(e.pointerId);
-    };
-    canvas.onpointermove = (e) => {
-      if (last != null) {
-        root.rotation.y += (e.clientX - last) * 0.014;
-        last = e.clientX;
-        draw();
+    // Gestures operate in doll space, independent of the current zoom and crop.
+    let frame, zoomFrame, motion, hold, drag, lastTime;
+    const touches=new Map(), clamp=T.MathUtils.clamp;
+    const spring=()=>({x:0,v:0,to:0});
+    const lift=spring(), lean=spring(), swing=spring(), cap=spring(), squash=spring();
+    const cheeks=[spring(),spring()];
+    const springs=[lift,lean,swing,cap,squash,...cheeks];
+    const reduced=window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    function tick(now){
+      motion=0;
+      let dt=lastTime?Math.min(.55,(now-lastTime)/1000):.016;
+      lastTime=now;
+      // Small integration steps keep the impact stable even on slower devices.
+      while(dt>0){
+        const h=Math.min(dt,.008);
+        for(const a of springs){
+          const k=a===swing?95:a===lift?180:320;
+          const damping=reduced?38:a===swing?8:a===lift&&!a.to?5:22;
+          a.v+=((a.to-a.x)*k-a.v*damping)*h;
+          a.x+=a.v*h;
+          if(a===lift && a.x<0){
+            squash.v=Math.min(1.9,-a.v*.38);
+            a.x=0;a.v=reduced?0:-a.v*.24;
+          }
+          if(Math.abs(a.x-a.to)<.0006 && Math.abs(a.v)<.014){a.x=a.to;a.v=0}
+        }
+        dt-=h;
       }
+      rig.rotation.z=lean.x;
+      // Pull back slightly to leave room for the cap during a lift.
+      const retreat=cam.zoom===1?1-.42*lift.x-.46*cap.x:1;
+      rig.scale.set(1+squash.x*.58,1-squash.x,1).multiplyScalar(retreat);
+      rig.position.y=.85*lift.x-1.77*squash.x;
+      for(const part of hatParts) part.position.y=part.userData.restY+cap.x;
+      for(const [pivot,side,weight] of tails){
+        pivot.rotation.z=weight*clamp(swing.x+side*(lift.x*.16+squash.x),-.23,.23);
+      }
+      for(const patch of patches){
+        const {attr,base,indices}=patch;
+        const l=cheeks[0].x,r=cheeks[1].x;
+        if(patch.l===l && patch.r===r)continue;
+        patch.l=l;patch.r=r;
+        for(const [i,w,s] of indices){
+          const p=w*(s<0?l:r);
+          attr.array[i]=base[i]+s*p*.118;
+          attr.array[i+1]=base[i+1]+p*.048;
+          attr.array[i+2]=base[i+2]-p*.11;
+        }
+        attr.needsUpdate=true;
+        if(patch.geo===face.geometry){
+          if(l||r)patch.geo.computeVertexNormals();
+          else {
+            const n=patch.geo.attributes.normal;
+            n.array.set(restNormals);n.needsUpdate=true;
+          }
+        }
+      }
+      draw();
+      if(springs.some(a=>a.v || a.to!==a.x)) motion=requestAnimationFrame(tick);
+      else lastTime=0;
+    }
+    function wake(){if(!motion)motion=requestAnimationFrame(tick)}
+    function local(e){
+      const b=canvas.getBoundingClientRect();
+      const point=new T.Vector3(2*(e.clientX-b.left)/b.width-1,1-2*(e.clientY-b.top)/b.height,0).unproject(cam);
+      point.addScaledVector(cam.getWorldDirection(new T.Vector3()),(1-point.z)/cam.getWorldDirection(new T.Vector3()).z);
+      return root.worldToLocal(point);
+    }
+    function emit(name){canvas.dispatchEvent(new CustomEvent("cotton-"+name))}
+    function resetGesture(){
+      clearTimeout(hold);
+      drag=null;touches.clear();
+      if(!motion && !springs.some(a=>a.to||a.v||a.x))return;
+      for(const a of springs)a.to=0;
+      wake();
+    }
+    canvas.onpointerdown=e=>{
+      if(e.button!==0 || touches.size>=2)return;
+      canvas.setPointerCapture(e.pointerId);
+      cancelAnimationFrame(frame);
+      const p=local(e),x=Math.abs(p.x),front=Math.cos(root.rotation.y)>.87;
+      const cheek=front && x>.37 && x<.96 && Math.abs(p.y-.16)<.22;
+      touches.set(e.pointerId,{x:e.clientX,side:p.x<0?0:1});
+      if(drag){
+        if(!cheek || drag.kind!=="cheek" || drag.side===(p.x<0?0:1)){touches.delete(e.pointerId);return}
+        drag.multi=true;cheeks[0].to=cheeks[1].to=.65;wake();return;
+      }
+      const kind=cheek?"cheek":front && x<.47 && p.y<-.44 && p.y>-1.15?"heart":
+        front && x<1.33 && p.y>1.09?"hat":"turn";
+      drag={kind,start:e.timeStamp,id:e.pointerId,x:e.clientX,y:e.clientY,side:p.x<0?0:1,angle:root.rotation.y};
+      if(cheek){cheeks[drag.side].to=.72;wake()}
+      if(kind==="heart")hold=setTimeout(()=>{
+        drag.kind="letter";
+        navigator.vibrate?.([24,75,34]);
+        emit("letter");
+      },460);
     };
-    canvas.onlostpointercapture = () => (last = null);
+    canvas.onpointermove=e=>{
+      if(!drag || !touches.has(e.pointerId))return;
+      const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+      const unit=4/canvas.getBoundingClientRect().width/cam.zoom;
+      if(drag.kind==="cheek"){
+        const t=touches.get(e.pointerId);
+        cheeks[t.side].to=clamp(.72+(e.clientX-t.x)*(t.side?1:-1)*unit*2,.12,1.26);
+      }else if(drag.kind!=="letter"){
+        if(!drag.axis){
+          if(Math.hypot(dx,dy)<6)return;
+          clearTimeout(hold);
+          drag.axis=Math.abs(dx)>Math.abs(dy)?"rotate":
+            drag.kind==="hat" && (bare&&!santa?dy>0:dy<0)?"cap":"lift";
+        }
+        if(drag.axis==="rotate"){
+          const target=drag.angle+dx*.014;
+          if(!reduced)swing.v=clamp(swing.v+(target-root.rotation.y)*3,-2,2);
+          root.rotation.y=target;
+        }else if(drag.axis==="cap"){
+          cap.to=clamp(-dy*unit,0,.54);
+          if(bare&&!santa)squash.to=clamp(dy*unit*.12,0,.06);
+          drag.swap=(bare&&!santa?dy:-dy)*unit>.32;
+        }else{
+          lift.to=clamp(-dy*unit,0,.48);
+          squash.to=clamp(dy*unit*.23,0,.085);
+          lean.to=clamp(dx*unit*.25,-.18,.18);
+          swing.to=-lean.to;
+        }
+      }
+      wake();
+    };
+    function release(e){
+      if(!touches.has(e.pointerId))return;
+      if(e.type==="pointerup" && drag.kind==="heart" && !drag.axis && e.timeStamp-drag.start>=460)emit("letter");
+      const swap=e.type==="pointerup" && drag.swap;
+      resetGesture();
+      if(swap)emit("hat");
+    }
+    canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=release;
     function front() {
       cancelAnimationFrame(frame);
       root.rotation.y %= Math.PI * 2;
       if (Math.abs(root.rotation.y) > Math.PI)
         root.rotation.y -= Math.sign(root.rotation.y) * Math.PI * 2;
-      function step() {
-        root.rotation.y *= 0.8;
+      const initial=root.rotation.y,start=performance.now();
+      function step(now) {
+        const t=Math.min(1,(now-start)/385);
+        root.rotation.y=initial*(1-t)**3;
         draw();
-        if (Math.abs(root.rotation.y) > 0.001)
-          frame = requestAnimationFrame(step);
+        if(t<1) frame=requestAnimationFrame(step);
       }
-      step();
+      frame=requestAnimationFrame(step);
     }
     return {
       angle,
       rotation: () => root.rotation.y,
       detail,
       front,
+      resetGesture,
       dispose() {
+        clearTimeout(hold);
+        cancelAnimationFrame(motion);
+        canvas.onpointerup=canvas.onpointercancel=null;
+        cancelAnimationFrame(zoomFrame);
         cancelAnimationFrame(frame);
         scene.traverse((o) => {
           o.geometry?.dispose();
