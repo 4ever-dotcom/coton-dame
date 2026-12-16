@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="zh">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Coton d’Âme · 棉灵手记</title>
+  <style>
+    body {
+      margin: 0;
+      background: radial-gradient(ellipse at 50% 35%, #fffdf8, #ece5df);
+      color: #41383a;
+      text-align: center;
+      font: 15px/1.7 serif;
+      min-height: 100dvh;
+    }
+    main {
+      max-width: 420px;
+      margin: auto;
+      padding: 5vh 18px;
+    }
+    h1 {
+      font: italic 42px Georgia;
+      margin: 0 0 16px;
+    }
+    small {
+      font: 11px Georgia;
+      letter-spacing: 4px;
+    }
+    canvas {
+      display: block;
+      width: min(100%, 55vh);
+      margin: auto;
+      touch-action: none;
+      cursor: grab;
+      filter: drop-shadow(0 12px 8px #48313124);
+    }
+    button {
+      font: inherit;
+      background: none;
+      color: inherit;
+      border: none;
+      cursor: pointer;
+      padding: 12px;
+    }
+    #chat {
+      text-align: left;
+    }
+    #chat img {
+      display: block;
+      width: 164px;
+    }
+    dialog {
+      background: #faf7f1;
+      border: 0;
+      padding: 16px;
+      color: inherit;
+      width: min(87vw, 420px);
+    }
+    dialog::backdrop {
+      background: #211f2099;
+      backdrop-filter: blur(9px);
+    }
+    p {
+      max-width: 19em;
+      margin: 20px auto;
+    }
+    #picks {
+      margin-top: 22px;
+      border-top: 1px solid #aaa6;
+    }
+    #picks button {
+      font: italic 18px Georgia;
+    }
+    #close:focus:not(:focus-visible) {
+      outline: none;
+    }
+    #close {
+      position: absolute;
+      right: 6px;
+      top: 0;
+      font-size: 22px;
+      z-index: 1;
+    }
+    dialog {
+      max-height: 94dvh;
+      overflow: auto;
+      padding: 12px;
+    }
+    dialog canvas {
+      width: min(94%, 42dvh);
+    }
+    dialog p {
+      font-size: 14px;
+      margin: 6px auto;
+    }
+    #atelier {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+    #atelier label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      padding: 0 6px;
+      background: #eee9e2;
+      border-radius: 9px;
+    }
+    select {
+      min-width: 0;
+      border: 0;
+      background: transparent;
+      color: #39302d;
+      font-size: 14px;
+      padding: 9px 0;
+    }
+    #close:focus:not(:focus-visible) {
+      outline: none;
+    }
+    #atelier select:focus-visible {
+      outline: 1px solid #9a8573;
+    }
+  </style>
+  <main>
+    <small>ATELIER DE</small>
+    <h1>Coton d’Âme</h1>
+    <div id="chat">
+      给你缝了一只，点开看看。<br /><button id="open">
+        <img alt="打开棉花娃娃" />
+      </button>
+    </div>
+    <div id="picks"></div>
+  </main>
+  <dialog>
+    <button id="close" aria-label="关闭">×</button><canvas></canvas>
+    <div id="atelier"></div>
+    <p></p>
+    <button id="detail">看五官</button> · <button id="front">回正</button> ·
+    <button id="save">保存娃娃</button>
+  </dialog>
+  <script src="three.min.js"></script>
+  <script src="doll.js"></script>
+  <script>
+    const $ = (s) => document.querySelector(s),
+      d = $("dialog"),
+      c = $("canvas");
+    let viewer,
+      photo,
+      current,
+      mode = 0;
+    document.querySelector("#detail").onclick = () => {
+      mode = (mode + 1) % 3;
+      viewer.detail(mode);
+      document.querySelector("#detail").textContent = [
+        "看五官",
+        "看衣服",
+        "看全身",
+      ][mode];
+    };
+    const names = {
+      color: "发色",
+      style: "发型",
+      mood: "表情",
+      outfit: "衣服",
+      palette: "配色",
+      hood: "帽子",
+      charm: "刺绣",
+    };
+    const dict = {
+      ink: "墨黑",
+      snow: "雾蓝",
+      tea: "酒红",
+      cat: "猫耳",
+      bunny: "兔耳",
+      bear: "熊耳",
+      none: "不戴",
+      moon: "月亮",
+      star: "星星",
+      heart: "爱心",
+    };
+    for (const [key, label] of Object.entries(names)) {
+      const field = document.createElement("label"),
+        sel = document.createElement("select");
+      field.textContent = label;
+      sel.id = key;
+      for (const v of Cotton.tool.parameters.properties[key].enum)
+        sel.add(new Option(dict[v] || v, v));
+      field.append(sel);
+      $("#atelier").append(field);
+      sel.onchange = () => receive({ ...current, [key]: sel.value, note: "" });
+    }
+    function receive(recipe) {
+      current = recipe;
+      mode = 0;
+      document.querySelector("#detail").textContent = "看五官";
+      for (const k in names) $("#" + k).value = recipe[k];
+      viewer?.dispose();
+      viewer = Cotton.view(c, recipe);
+      photo = c.toDataURL();
+      $("img").src = photo;
+      $("p").textContent = recipe.note;
+    }
+    const examples = [
+      [
+        "Minuit",
+        "ink",
+        "cat",
+        "moon",
+        "你喜欢窗边的猫，也喜欢银色的小东西。我把夜色缝成裙子，给你留了一弯月亮。",
+      ],
+      ["Neige", "snow", "bunny", "star", "你挑的蓝色小兔，我给它缝了一颗星。"],
+      [
+        "Miel",
+        "tea",
+        "bear",
+        "heart",
+        "你说想在冬天穿酒红色，我给小熊做了件暖暖的裙子。",
+      ],
+    ];
+    for (const [name, palette, hood, charm, note] of examples) {
+      const btn = document.createElement("button");
+      btn.textContent = name;
+      btn.onclick = () => {
+        receive({
+          palette,
+          hood,
+          charm,
+          note,
+          ...{
+            ink: {
+              color: "墨黑",
+              style: "双马尾",
+              mood: "傲娇",
+              outfit: "蕾丝裙",
+            },
+            snow: {
+              color: "奶茶",
+              style: "麻花辫",
+              mood: "哭哭",
+              outfit: "水手服",
+            },
+            tea: {
+              color: "栗棕",
+              style: "披肩发",
+              mood: "开心",
+              outfit: "围裙洋装",
+            },
+          }[palette],
+        });
+        if (!d.open) d.showModal();
+      };
+      $("#picks").append(btn);
+    }
+    $("#picks button").click();
+    $("#open").onclick = () => d.showModal();
+    $("#close").onclick = () => d.close();
+    $("#front").onclick = () => viewer.front();
+    $("#save").onclick = () => {
+      const a = document.createElement("a");
+      a.download = "Coton.png";
+      a.href = photo;
+      a.click();
+    };
+  </script>
+</html>
