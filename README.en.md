@@ -4,9 +4,7 @@
 
 **A little you, stitched from the way they see you.**
 
-[Offline HTML](https://github.com/4ever-dotcom/coton-dame/releases/latest/download/Coton.html) · [Integration guide](INTEGRATION.md) · [中文](README.md)
-
-The online demo is not deployed. Download the offline HTML and open it in a WebGL browser.
+[Play online](https://4ever-dotcom.github.io/coton-dame/) · [Offline HTML](https://github.com/4ever-dotcom/coton-dame/releases/latest/download/Coton.html) · [Integration guide](INTEGRATION.md) · [中文](README.md)
 
 A browser-based 3D cotton doll atelier. Dress a doll yourself or let a chat assistant choose an outfit and write a personal note. The Chinese-language demo uses three sample gifts and runs locally without an account or API key.
 

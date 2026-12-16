@@ -4,9 +4,7 @@
 
 **他眼中的你，被一针一线缝成了棉花娃娃。**
 
-[下载离线版](https://github.com/4ever-dotcom/coton-dame/releases/latest/download/Coton.html) · [AI 接入教程](INTEGRATION.md) · [English](README.en.md)
-
-在线演示未部署。先下载离线版，用支持 WebGL 的浏览器打开。
+[在线换装](https://4ever-dotcom.github.io/coton-dame/) · [下载离线版](https://github.com/4ever-dotcom/coton-dame/releases/latest/download/Coton.html) · [AI 接入教程](INTEGRATION.md) · [English](README.en.md)
 
 你说喜欢冬天穿酒红色，于是他给小熊缝了一件酒红裙子。点开聊天里的娃娃，转到背面，还能找到藏在腰后的蝴蝶结。
 
