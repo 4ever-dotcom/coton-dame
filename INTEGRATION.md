@@ -59,3 +59,5 @@ Pass the message to your host’s delivery API. Report success only after delive
 ### 手势事件
 
 在传给 `Cotton.view` 的 canvas 上监听 `cotton-letter`（长按心口）和 `cotton-hat`（上拉摘帽、下拉戴帽）。这两个事件只通知宿主，信纸展示与帽子切换由宿主处理，参考 index.html。切换配方前保留视角、缩放模式、原赠言和最后一顶帽子，再释放旧 viewer。隐藏时可调用 `viewer.resetGesture()` 取消长按。为画布设置 `touch-action: none`，避免浏览器把拖动当成滚动。
+
+把娃娃画布和信纸放在同一个舞台容器中，照搬演示页在该容器上的 `user-select: none`、`-webkit-touch-callout: none`、`selectstart` 与 `contextmenu` 拦截。只作用于娃娃舞台，别关掉聊天正文的长按复制。信封封着时不要把赠言放进 DOM；检查手机长按心口松手后仍是封口，下一次轻点或上抽才展信。

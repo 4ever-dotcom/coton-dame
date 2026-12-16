@@ -101,6 +101,11 @@
     #chat{text-align:center}
     @media(max-width:355px){dialog{padding-inline:16px}#atelier{column-gap:12px}#atelier select{font-size:13px}#save{padding-inline:10px}.actions button{font-size:13px;gap:3px}}
     @media(max-height:730px){dialog canvas{width:min(100%,36dvh)}#atelier select{padding-block:7px}.maker{font-size:24px}.ribbon{height:23px}#note{padding-block:6px}}
+    #stage, #paper {
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
     #letter{position:absolute;inset:0;display:grid;place-items:center;background:#fffaf137;touch-action:none;perspective:800px}
     #letter[hidden]{display:none}
     #paper{position:relative;box-sizing:border-box;width:min(89%,290px);padding:19px 21px;color:#513630;background:linear-gradient(170deg,#fffcf5,#f7eddc);box-shadow:0 12px 26px #4a302331,inset 0 0 0 5px #fffbf2,inset 0 0 0 6px #b18c5e60;transform-origin:50% 75%;transition:transform .42s,opacity .3s;overflow-wrap:anywhere;white-space:pre-wrap;font:15px/1.75 serif;touch-action:none}
@@ -211,8 +216,12 @@
     }
     function setup() {
       const letter = $("#letter"), paper = $("#paper"), hint = $("#note");
+      const preventNativeMenu = (event) => event.preventDefault();
+      $("#stage").addEventListener("contextmenu", preventNativeMenu);
+      $("#stage").addEventListener("selectstart", preventNativeMenu);
       const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-      let lastHat = "santa", hideTimer, pull, suppressClick = false;
+      let lastHat = "santa", hideTimer, pull;
+      let paperPressed = false, suppressClick = false, backdropPressed = false;
       function instructions() {
         const hat = current.style === "高丸子" ? ""
           : current.hood === "none" ? " · 下拉戴帽" : " · 上拉摘帽";
@@ -227,14 +236,16 @@
         const restoreFocus = state === "hidden" && document.activeElement === paper;
         clearTimeout(hideTimer);
         clearPull();
+        paperPressed = backdropPressed = false;
         letter.dataset.state = state;
         letter.classList.toggle("arrive", state === "sealed");
         letter.hidden = state === "hidden";
+        // The sealed envelope is a control, not selectable (invisible) text.
+        paper.textContent = state === "open" ? current.note : "";
         if (state === "hidden") {
           if (current) instructions();
           if (restoreFocus && d.open) hint.focus({ preventScroll: true });
         } else if (state === "sealed") {
-          paper.textContent = current.note;
           paper.setAttribute("aria-label", "抽出信纸");
           hint.textContent = "向上抽出信纸，或轻点火漆";
           paper.focus({ preventScroll: true });
@@ -255,6 +266,7 @@
       }
       paper.onpointerdown = (e) => {
         if (!e.isPrimary || e.button !== 0) return;
+        paperPressed = true;
         suppressClick = false;
         if (letter.dataset.state !== "sealed") return;
         pull = { id: e.pointerId, x: e.clientX, y: e.clientY };
@@ -276,11 +288,18 @@
       }
       paper.onpointerup = paper.onpointercancel = paper.onlostpointercapture = finishPull;
       paper.onclick = (e) => {
-        if (e.detail === 0 || !suppressClick) advanceLetter();
-        suppressClick = false;
+        if (e.detail === 0 || (paperPressed && !suppressClick)) advanceLetter();
+        paperPressed = suppressClick = false;
       };
       hint.onclick = advanceLetter;
-      letter.onclick = (e) => { if (e.target === letter) setLetter("hidden"); };
+      // A touch that opened the envelope can generate a click on the new overlay.
+      // Dismiss only when the touch actually started on the backdrop.
+      letter.onpointerdown = (e) => { backdropPressed = e.isPrimary && e.target === letter; };
+      letter.onpointercancel = () => { backdropPressed = false; };
+      letter.onclick = (e) => {
+        if (backdropPressed && e.target === letter) setLetter("hidden");
+        backdropPressed = false;
+      };
       c.addEventListener("cotton-letter", showLetter);
       c.addEventListener("cotton-hat", () => {
         change("hood", current.hood === "none" ? lastHat : "none");

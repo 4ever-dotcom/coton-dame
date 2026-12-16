@@ -172,13 +172,15 @@ window.Cotton = (() => {
     const openHood = bonnet && looseHair;
     // Keep the face opening unchanged; the nape has a real hem for loose hair.
     const hoodFloor = (rear) => -0.56 + 0.29 * T.MathUtils.smoothstep(rear, -0.48, 0.22);
+    const hoodScale = { x: 1.27, y: 1.11, centerY: 0.55, centerZ: -0.12 };
+    const hoodRadiusAt = (y) => Math.sqrt(Math.max(0, 1 - ((y - hoodScale.centerY) / hoodScale.y) ** 2));
     const shellStart=root.children.length;
     if (openHood) {
       const hood = new T.SphereGeometry(1, 64, 38);
       const pos = hood.attributes.position;
       const point = (a, t) => {
         const f = hoodFloor(Math.sin(a));
-        const theta = Math.acos((f - 0.55) / 1.11) * t;
+        const theta = Math.acos((f - hoodScale.centerY) / hoodScale.y) * t;
         return [-Math.cos(a) * Math.sin(theta), Math.cos(theta), -Math.sin(a) * Math.sin(theta)];
       };
       for (let j = 0; j <= 38; j++)
@@ -196,12 +198,12 @@ window.Cotton = (() => {
       for (let i = 0; i < faces.length; i += 3) [faces[i + 1], faces[i + 2]] = [faces[i + 2], faces[i + 1]];
       hood.setIndex(faces);
       hood.computeVertexNormals();
-      const shell = add(hood, cream, 0, 0.55, -0.12);
-      shell.scale.set(1.27, 1.11, 1);
+      const shell = add(hood, cream, 0, hoodScale.centerY, hoodScale.centerZ);
+      shell.scale.set(hoodScale.x, hoodScale.y, 1);
       const binding = [];
       for (let i = 0; i <= 48; i++) {
         const [x, y, z] = point(-0.38 + i * (Math.PI + 0.76) / 48, 1);
-        binding.push([1.27 * x, 0.55 + 1.11 * y, -0.12 + z]);
+        binding.push([hoodScale.x * x, hoodScale.centerY + hoodScale.y * y, hoodScale.centerZ + z]);
       }
       line(cream, 0.022, ...binding);
     } else {
@@ -547,7 +549,7 @@ window.Cotton = (() => {
       }
 
       if(bonnet)attachToHat(earStart);
-      const looseStart=root.children.length;
+      let looseStart = root.children.length;
       if (style === "披肩发" || style === "大波浪" || style === "短波波") {
         const bob = style === "短波波",
           wave = style === "大波浪";
@@ -560,15 +562,20 @@ window.Cotton = (() => {
             const fitted = strand.geometry.clone().applyMatrix4(strand.matrix);
             const pos = fitted.attributes.position;
             for (let k = 0; k < pos.count; k++) {
-              const x = pos.getX(k), y = pos.getY(k), z = pos.getZ(k) + 0.12;
-              const q = Math.hypot(x / 1.27, z);
+              const x = pos.getX(k), y = pos.getY(k), z = pos.getZ(k) - hoodScale.centerZ;
+              const q = Math.hypot(x / hoodScale.x, z);
               const rear = -z / (q || 1);
               const floor = hoodFloor(rear);
-              const hoodRadius = Math.sqrt(Math.max(0.002, 1 - ((Math.max(y, floor) - 0.55) / 1.11) ** 2));
-              const tuck = T.MathUtils.smoothstep(rear, -0.58, -0.18) * T.MathUtils.smoothstep(y, floor - 0.44, floor - 0.035);
-              const hairExit = Math.min(0.18, Math.max(0, floor - y) * 0.42);
-              const kFold = T.MathUtils.lerp(1, Math.min(1, (0.985 * hoodRadius + hairExit) / (q || 1)), tuck);
-              pos.setXYZ(k, x * kFold, y, z * kFold - 0.12);
+              // Keep hair inside the actual shell *and* its binding at the nape.
+              // Let it fan out gradually below the hem, not against the seam.
+              const exitDepth = Math.max(0, floor - y);
+              const tuck = T.MathUtils.smoothstep(rear, -0.72, -0.30)
+                * (1 - T.MathUtils.smoothstep(exitDepth, 0.13, 0.45));
+              const clearance = 0.067;
+              const inner = Math.max(0, hoodRadiusAt(Math.max(y, floor)) - clearance);
+              const hairExit = 0.18 * T.MathUtils.smoothstep(exitDepth, 0.10, 0.40);
+              const fold = T.MathUtils.lerp(1, Math.min(1, (inner + hairExit) / (q || 1)), tuck);
+              pos.setXYZ(k, x * fold, y, z * fold + hoodScale.centerZ);
             }
             fitted.computeVertexNormals();
             strand.geometry = fitted;
@@ -577,6 +584,8 @@ window.Cotton = (() => {
             strand.scale.set(1, 1, 1);
           }
         }
+        // These roots are tucked under the hood; keep them fixed when loose ends swing.
+        if (openHood) looseStart = root.children.length;
         if (openHood && !wave)
           lock([
             [s * 0.98, 0.65, 0.617],
