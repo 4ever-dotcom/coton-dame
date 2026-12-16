@@ -4,10 +4,12 @@ require("./doll.js");
 const { validate, choices, tool } = window.Cotton;
 const base = { palette:"ink", hood:"cat", charm:"moon", note:"晚安" };
 assert.equal(tool.name, "send_cotton_doll");
+assert.deepEqual(validate({ ...base, style: "高丸子" }), { ...base, style: "高丸子", hood: "none" });
+assert.equal(validate({ ...base, style: "双丸子", hood: "bunny" }).hood, "bunny");
 for (const [key, options] of Object.entries(choices)) {
   for (const value of options) {
     const recipe = { ...base, [key]: value };
-    assert.deepEqual(validate(recipe), recipe);
+    assert.deepEqual(validate(recipe), value === "高丸子" ? { ...recipe, hood: "none" } : recipe);
   }
 }
 for (const bad of [null, {}, {...base, extra:1}, {...base, hood:"bad"}, {...base, note:" "}, {...base, note:"兔".repeat(101)}]) {

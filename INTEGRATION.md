@@ -16,7 +16,7 @@ The demo runs locally. Your host provides the model, storage and delivery. Keep 
 
 ## 2. 选择搭配 · Choose a recipe
 
-For Chat Completions style tools, pass `[{type: "function", function: Cotton.tool}]` to the host. Match the returned function name against `send_cotton_doll`. Parse JSON arguments and validate them before sending. Keep Chinese enum values unchanged.
+For Chat Completions style tools, pass `[{type: "function", function: Cotton.tool}]` to the host. Match the returned function name against `send_cotton_doll`. Parse JSON arguments and validate them before sending. Keep Chinese enum values unchanged. `Cotton.validate` normalizes a high bun (高丸子) to no hood because a closed bonnet would intersect the bun.
 
 | 参数 / Key | 值 / Values |
 |---|---|

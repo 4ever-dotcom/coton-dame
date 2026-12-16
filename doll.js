@@ -51,8 +51,14 @@ window.Cotton = (() => {
     tool.parameters.properties[k] = { type: "string", enum: list };
   tool.parameters.properties.hood.enum.push("none");
   tool.description +=
-    " 分别选择发色color、发型style、表情mood和服装outfit，丸子头建议不戴帽子。";
+    " 分别选择发色color、发型style、表情mood和服装outfit，高丸子使用无帽搭配。";
+  function fitRecipe(recipe) {
+    return recipe.style === "高丸子" && recipe.hood !== "none"
+      ? { ...recipe, hood: "none" }
+      : recipe;
+  }
   function view(canvas, recipe) {
+    recipe = fitRecipe(recipe);
     const T = THREE,
       scene = new T.Scene(),
       cam = new T.OrthographicCamera(-2, 2, 2, -2, 0.1, 20),
@@ -130,16 +136,54 @@ window.Cotton = (() => {
       skin = "#ffdbc2",
       pink = "#efaba7",
       white = "#fffdf6";
-    ball(bare ? hair : cream, 0, 0.55, -0.12, 1.27, 1.11, 1);
+    const looseHair = ["披肩发", "大波浪", "短波波"].includes(style);
+    const openHood = !bare && looseHair;
+    // Keep the face opening unchanged; the nape has a real hem for loose hair.
+    const hoodFloor = (rear) => -0.56 + 0.29 * T.MathUtils.smoothstep(rear, -0.48, 0.22);
+    if (openHood) {
+      const hood = new T.SphereGeometry(1, 64, 38);
+      const pos = hood.attributes.position;
+      const point = (a, t) => {
+        const f = hoodFloor(Math.sin(a));
+        const theta = Math.acos((f - 0.55) / 1.11) * t;
+        return [-Math.cos(a) * Math.sin(theta), Math.cos(theta), -Math.sin(a) * Math.sin(theta)];
+      };
+      for (let j = 0; j <= 38; j++)
+        for (let i = 0; i <= 64; i++)
+          pos.setXYZ(j * 65 + i, ...point(i * Math.PI / 32, j / 38));
+      // SphereGeometry's last ring was a pole; this opening needs its second triangle back.
+      const faces = [];
+      for (let j = 0; j < 38; j++)
+        for (let i = 0; i < 64; i++) {
+          const a = j * 65 + i + 1, b = a - 1, c = b + 65, d = a + 65;
+          if (j) faces.push(a, b, d);
+          faces.push(b, c, d);
+        }
+      // Azimuth is reversed to orient the opening. Invert winding to keep the outside visible.
+      for (let i = 0; i < faces.length; i += 3) [faces[i + 1], faces[i + 2]] = [faces[i + 2], faces[i + 1]];
+      hood.setIndex(faces);
+      hood.computeVertexNormals();
+      const shell = add(hood, cream, 0, 0.55, -0.12);
+      shell.scale.set(1.27, 1.11, 1);
+      const binding = [];
+      for (let i = 0; i <= 48; i++) {
+        const [x, y, z] = point(-0.38 + i * (Math.PI + 0.76) / 48, 1);
+        binding.push([1.27 * x, 0.55 + 1.11 * y, -0.12 + z]);
+      }
+      line(cream, 0.022, ...binding);
+    } else {
+      ball(bare ? hair : cream, 0, 0.55, -0.12, 1.27, 1.11, 1);
+    }
     ball(hair, 0, 0.49, 0.23, 1.13, 0.98, 0.87);
     ball(skin, 0, 0.36, 0.49, 1.02, 0.83, 0.78);
     const fuzz = [],
       colors = [];
-    function fluff(x, y, z, a, b, d, n, c) {
+    function fluff(x, y, z, a, b, d, n, c, opening = false) {
       const col = new T.Color(c);
       for (let i = 0; i < n; i++) {
         let v = new T.Vector3().randomDirection(),
           k = 1 + Math.random() * 0.027;
+        if (opening && y + b * v.y < hoodFloor(-v.z / (Math.hypot(v.x, v.z) || 1))) continue;
         fuzz.push(
           x + a * v.x,
           y + b * v.y,
@@ -151,7 +195,7 @@ window.Cotton = (() => {
         for (let j = 0; j < 2; j++) colors.push(col.r, col.g, col.b);
       }
     }
-    fluff(0, 0.55, -0.12, 1.27, 1.11, 1, 32000, bare ? hair : cream);
+    fluff(0, 0.55, -0.12, 1.27, 1.11, 1, 32000, bare ? hair : cream, openHood);
     // A swept lock with a tapered tip and stitched grooves following its curve.
     function lock(points, width, depth = 0.72, c = hair) {
       const curve = new T.CatmullRomCurve3(
@@ -445,17 +489,38 @@ window.Cotton = (() => {
           wave = style === "大波浪";
         for (let j = 0; j < 6; j++) {
           const a = (j + 0.2) * 0.28;
-          ball(
-            hair,
-            s * 1.05 * Math.cos(a),
-            bob ? 0.24 : -0.03,
-            -0.83 * Math.sin(a),
-            0.28,
-            bob ? 0.72 : 1.02,
-            0.32,
-            s * 0.04,
-          );
+          const strand = ball(hair, s * 1.05 * Math.cos(a), bob ? 0.24 : -0.03,
+            -0.83 * Math.sin(a), 0.28, bob ? 0.72 : 1.02, 0.32, s * 0.04);
+          if (openHood) {
+            strand.updateMatrix();
+            const fitted = strand.geometry.clone().applyMatrix4(strand.matrix);
+            const pos = fitted.attributes.position;
+            for (let k = 0; k < pos.count; k++) {
+              const x = pos.getX(k), y = pos.getY(k), z = pos.getZ(k) + 0.12;
+              const q = Math.hypot(x / 1.27, z);
+              const rear = -z / (q || 1);
+              const floor = hoodFloor(rear);
+              const hoodRadius = Math.sqrt(Math.max(0.002, 1 - ((Math.max(y, floor) - 0.55) / 1.11) ** 2));
+              const tuck = T.MathUtils.smoothstep(rear, -0.58, -0.18) * T.MathUtils.smoothstep(y, floor - 0.44, floor - 0.035);
+              const hairExit = Math.min(0.18, Math.max(0, floor - y) * 0.42);
+              const kFold = T.MathUtils.lerp(1, Math.min(1, (0.985 * hoodRadius + hairExit) / (q || 1)), tuck);
+              pos.setXYZ(k, x * kFold, y, z * kFold - 0.12);
+            }
+            fitted.computeVertexNormals();
+            strand.geometry = fitted;
+            strand.position.set(0, 0, 0);
+            strand.rotation.set(0, 0, 0);
+            strand.scale.set(1, 1, 1);
+          }
         }
+        if (openHood && !wave)
+          lock([
+            [s * 0.98, 0.65, 0.617],
+            [s * 1.092, 0.25, 0.533],
+            [s * 1.175, -0.15, 0.402],
+            [s * 1.185, bob ? -0.41 : -0.69, 0.26],
+            [s * 1.06, bob ? -0.56 : -1.04, 0.205],
+          ], bob ? 0.16 : 0.20, 0.70);
         if (wave)
           for (let i = 0; i < 3; i++)
             lock(
@@ -757,6 +822,7 @@ window.Cotton = (() => {
         }),
       ),
     );
+    const garmentStart = root.children.length;
     if (outfit === "背带裤") {
       ball(cream, 0, -0.68, 0, 0.56, 0.49, 0.416);
       ball(dress, 0, -0.88, 0.128, 0.484, 0.361, 0.39);
@@ -843,13 +909,25 @@ window.Cotton = (() => {
             );
           }
       } else if (outfit === "斗篷") {
-        add(
-          new T.CylinderGeometry(0.4, 0.87, 0.558, 56),
-          cream,
-          0,
-          -0.56,
-          0,
-        ).scale.z = 0.705;
+        const cape = new T.CylinderGeometry(0.4, 0.87, 0.558, 96, 14, true);
+        const pos = cape.attributes.position, rim = [];
+        const opening = (a) => 0.41 * Math.abs(Math.sin(a)) ** 12;
+        for (let i = 0; i < pos.count; i++) {
+          const a = Math.atan2(pos.getX(i), pos.getZ(i));
+          const t = (0.279 - pos.getY(i)) / 0.558;
+          const r = 0.4 + 0.47 * t - t * opening(a) * 0.65;
+          pos.setXYZ(i, r * Math.sin(a), pos.getY(i) + t * opening(a), 0.705 * r * Math.cos(a));
+        }
+        cape.computeVertexNormals();
+        const capeMesh = add(cape, cream, 0, -0.56, 0);
+        capeMesh.material = capeMesh.material.clone();
+        capeMesh.material.side = T.DoubleSide;
+        for (let i = 0; i <= 96; i++) {
+          const a = i * Math.PI / 48, r = 0.87 - 0.65 * opening(a);
+          rim.push([r * Math.sin(a), -0.839 + opening(a), 0.705 * r * Math.cos(a)]);
+        }
+        const bound = new T.CatmullRomCurve3(rim.slice(0, -1).map((p) => new T.Vector3(...p)), true);
+        add(new T.TubeGeometry(bound, 160, 0.012, 6, true), cream, 0, 0, 0);
         for (const s of [-1, 1])
           line(
             dress,
@@ -883,9 +961,43 @@ window.Cotton = (() => {
       if (outfit !== "水手服" && outfit !== "背带裤")
         ball(cream, s * 0.2, -0.467, 0.459, 0.245, 0.12, 0.08, s * 0.4);
     }
-    if (outfit !== "背带裤") satin(0, -0.565, 0.606, 0.89);
+    const garment = root.children.slice(garmentStart).filter((o) => o.isMesh);
+    root.updateMatrixWorld(true);
+    const ray = new T.Raycaster();
+    function clothZ(x, y, side = 1) {
+      ray.set(new T.Vector3(x, y, side * 3), new T.Vector3(0, 0, -side));
+      return ray.intersectObjects(garment, false)[0]?.point.z ?? side * 0.36;
+    }
+    if (outfit === "水手服") {
+      // A short square sailor flap wraps onto the back, with a fine stitched edge.
+      const pts = [], ix = [];
+      for (let j = 0; j <= 5; j++)
+        for (let i = 0; i <= 8; i++) {
+          const y = -0.34 - j * 0.09, x = (i / 8 - 0.5) * (0.67 + j * 0.015);
+          pts.push(x, y, clothZ(x, y, -1) - 0.015);
+          const k = j * 9 + i;
+          if (j && i) ix.push(k, k - 1, k - 9, k - 1, k - 10, k - 9);
+        }
+      const flap = new T.BufferGeometry();
+      flap.setAttribute("position", new T.Float32BufferAttribute(pts, 3));
+      flap.setAttribute("uv", new T.Float32BufferAttribute(
+        Array.from({length: 54}, (_, k) => [(k % 9) / 8, Math.floor(k / 9) / 5]).flat(), 2));
+      flap.setIndex(ix);
+      flap.computeVertexNormals();
+      const panel = add(flap, cream, 0, 0, 0);
+      panel.material = panel.material.clone();
+      panel.material.side = T.DoubleSide;
+      const stitch = [];
+      for (let j = 0; j <= 20; j++) {
+        const x = -0.358 + j * 0.0358, y = -0.76;
+        stitch.push([x, y, clothZ(x, y, -1) - 0.027]);
+      }
+      line(dress, 0.008, ...stitch);
+    }
+    if (outfit !== "背带裤")
+      satin(0, -0.565, clothZ(0, -0.565) + 0.006, 0.89);
     if (!["披肩发", "大波浪"].includes(style))
-      satin(0, -0.752, -0.559, 1.32, -1);
+      satin(0, -0.752, clothZ(0, -0.752, -1) - 0.007, 1.32, -1);
     const gold = "#f4cd85";
     const charmStart = root.children.length;
     if (recipe.charm === "heart") {
@@ -920,12 +1032,12 @@ window.Cotton = (() => {
       }
     }
     for (const part of root.children.slice(charmStart)) {
-      part.position.z += outfit === "蕾丝裙" ? 0.114 : 0.084;
       if (outfit === "斗篷" || outfit === "芭蕾裙") {
         part.position.y += outfit === "斗篷" ? -0.056 : 0.185;
-        part.position.z += 0.065;
         part.scale.multiplyScalar(0.75);
       }
+      part.scale.z = Math.min(part.scale.z, 0.020);
+      part.position.z = clothZ(part.position.x, part.position.y) + 0.012;
     }
     scene.add(new T.HemisphereLight(0xfff9f3, 0xf2d7e0, 1.84));
     const l = new T.DirectionalLight(0xfff6ee, 1.72);
@@ -1026,7 +1138,7 @@ window.Cotton = (() => {
       if (rule.maxLength && (!value.trim() || Array.from(value).length > rule.maxLength)) throw new RangeError(key);
       recipe[key] = value;
     }
-    return recipe;
+    return fitRecipe(recipe);
   }
-  return { tool, view, choices, validate };
+  return { tool, view, choices, validate, fitRecipe };
 })();

@@ -45,7 +45,7 @@
     #chat {
       text-align: left;
     }
-    #viewer-status:not(:empty) {
+    #viewer-status:not(:empty), #fit-hint:not(:empty) {
       margin: 10px 0;
       color: #763b43;
     }
@@ -140,7 +140,8 @@
   <dialog>
     <button id="close" aria-label="关闭">×</button><canvas></canvas>
     <div id="atelier"></div>
-    <p></p>
+    <p id="fit-hint" role="status" aria-live="polite"></p>
+    <p id="note"></p>
     <button id="detail">看五官</button> · <button id="front">回正</button> ·
     <button id="save">保存娃娃</button>
   </dialog>
@@ -209,6 +210,9 @@
         sel.onchange = () => receive({ ...current, [key]: sel.value, note: "" }, { keepView: true });
       }
       function receive(recipe, { keepView = false } = {}) {
+        const fitted = Cotton.fitRecipe(recipe);
+        const didRemoveHood = fitted !== recipe;
+        recipe = fitted;
         const rotation = keepView ? viewer?.rotation() ?? 0 : 0;
         if (!keepView) mode = 0;
         viewer?.dispose();
@@ -229,7 +233,8 @@
         $("img").src = photo;
         $("#open").hidden = false;
         $("#viewer-status").textContent = "";
-        $("dialog p").textContent = recipe.note;
+        $("#note").textContent = recipe.note;
+        $("#fit-hint").textContent = didRemoveHood ? "高丸子会顶到包头帽，已换成不戴。" : "";
         return true;
       }
       const examples = [
